@@ -1,0 +1,99 @@
+// Single frontend data layer. Every fetch() in the app lives here,
+// nowhere else. Components must never call fetch directly.
+//
+// Responsibilities:
+//   - attach the access token to every request
+//   - on a 401, transparently refresh once and retry
+//   - if the refresh also fails, log out
+//   - expose a central way to subscribe to auth state (login/logout)
+
+const API_BASE = "/api";
+
+let accessToken = null;
+let refreshPromise = null;
+
+const listeners = new Set();
+
+export function subscribe(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+function notify() {
+  listeners.forEach((fn) => fn());
+}
+
+export function setAccessToken(token) {
+  accessToken = token;
+  notify();
+}
+
+export function clearAccessToken() {
+  accessToken = null;
+  notify();
+}
+
+async function refreshAccessToken() {
+  // POST /api/auth/refresh with the httpOnly cookie sent automatically.
+  // Exactly one refresh at a time, shared across concurrent 401s.
+  if (!refreshPromise) {
+    refreshPromise = fetch(`${API_BASE}/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error("refresh failed");
+        const body = await res.json();
+        setAccessToken(body.accessToken);
+        return body.accessToken;
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
+export async function apiFetch(path, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  if (!(options.body instanceof FormData)) {
+    headers["Content-Type"] = "application/json";
+  }
+  if (accessToken) {
+    headers["Authorization"] = `Bearer ${accessToken}`;
+  }
+
+  let res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers,
+    credentials: "include",
+  });
+
+  // Transparent single retry on 401.
+  if (res.status === 401) {
+    const newToken = await refreshAccessToken().catch(() => null);
+    if (newToken) {
+      headers["Authorization"] = `Bearer ${newToken}`;
+      res = await fetch(`${API_BASE}${path}`, {
+        ...options,
+        headers,
+        credentials: "include",
+      });
+    } else {
+      clearAccessToken();
+    }
+  }
+
+  return res;
+}
+
+export async function apiJson(path, options) {
+  const res = await apiFetch(path, options);
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    const err = new Error(body?.error || "Request failed");
+    err.status = res.status;
+    throw err;
+  }
+  return body;
+}
