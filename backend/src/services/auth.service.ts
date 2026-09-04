@@ -1,13 +1,48 @@
-// Business rules for authentication. NEVER reference req or res here.
-// Controllers call these functions and translate results into HTTP.
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import { UserModel } from "../models/user.model";
+import type { RegisterBody, LoginBody, UserDoc, AuthResponse } from "../../../shared/types";
+import { AppError, ConflictError, ValidationError } from "../../../shared/types";
 
-// TODO:
-//   register()     - check email not taken, hash pw, create user
-//   login()        - verify credentials, issue access + refresh tokens
-//   refresh()      - rotate refresh token, check version
-//   logout()       - invalidate refresh token
-//   getMe()        - fetch current user by id
-//   changePassword()- verify current, rehash new, bump refreshTokenVersion
+export async function register(body: RegisterBody): Promise<UserDoc> {
+  const existing = await UserModel.findOne({ email: body.email.toLowerCase() });
+  if (existing) throw new ConflictError("Email already registered");
 
-// FIXME: uniform login failure — same message/status for
-// "wrong password" and "no such account" (anti-enumeration).
+  if (body.password.length < 8) throw new ValidationError("Password must be at least 8 characters");
+
+  const user = new UserModel({
+    email: body.email,
+    passwordHash: body.password,
+    role: body.role,
+  });
+
+  await user.save();
+  return user.toJSON() as UserDoc;
+}
+
+export async function login(body: LoginBody): Promise<AuthResponse & { refreshToken: string }> {
+  const FAIL = new AppError("Invalid credentials", 401);
+
+  const user = await UserModel.findOne({ email: body.email }).select("+passwordHash");
+  if (!user) throw FAIL;
+
+  const match = await bcrypt.compare(body.password, user.passwordHash!);
+  if (!match) throw FAIL;
+
+  user.lastLoginAt = new Date();
+  await user.save();
+
+  const accessToken = jwt.sign(
+    { sub: user._id, role: user.role },
+    process.env.JWT_SECRET!,
+    { expiresIn: "15m" },
+  );
+
+  const refreshToken = jwt.sign(
+    { sub: user._id, version: user.refreshTokenVersion },
+    process.env.REFRESH_SECRET!,
+    { expiresIn: "7d" },
+  );
+
+  return { accessToken, refreshToken, user: user.toJSON() as UserDoc };
+}
