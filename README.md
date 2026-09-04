@@ -65,7 +65,16 @@ cd backend
 npm run seed
 ```
 
-_(Seeded credentials for the three roles will be listed here once implemented.)_
+Seeded accounts — one per role (also printed by the script):
+
+| Role | Email | Password |
+|---|---|---|
+| waiter | `waiter@example.com` | `waiter123` |
+| kitchen | `kitchen@example.com` | `kitchen123` |
+| manager | `manager@example.com` | `manager123` |
+
+Self-registration via `/api/auth/register` is waiter-only; kitchen and
+manager accounts are created exclusively by this script.
 
 ## Endpoint table
 
@@ -79,12 +88,12 @@ _(Seeded credentials for the three roles will be listed here once implemented.)_
 | PATCH | `/api/orders/:id/items/:itemId` | Edit line | TODO |
 | DELETE | `/api/orders/:id/items/:itemId` | Remove line | TODO |
 | PATCH | `/api/orders/:id/status` | State machine advance | TODO |
-| POST | `/api/auth/register` | 201 / 409 / 422 | TODO |
-| POST | `/api/auth/login` | 200 / 401, rate-limited | TODO |
-| POST | `/api/auth/refresh` | Rotate refresh token | TODO |
-| POST | `/api/auth/logout` | 204 | TODO |
-| GET | `/api/auth/me` | 200 / 401 | TODO |
-| PATCH | `/api/auth/password` | 204 / 401 | TODO |
+| POST | `/api/auth/register` | 201 / 409 / 422; waiter role only (403 on privileged role) | done |
+| POST | `/api/auth/login` | 200 / 401, rate-limited 5/15min | done |
+| POST | `/api/auth/refresh` | Rotate refresh token | done |
+| POST | `/api/auth/logout` | 204 | done |
+| GET | `/api/auth/me` | 200 / 401 | done |
+| PATCH | `/api/auth/password` | 204 / 401 | done |
 
 ## Environment variables
 
