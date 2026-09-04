@@ -13,12 +13,25 @@ declare global {
   }
 }
 
-// TODO: verify JWT against JWT_SECRET, decode { sub, role }, attach to req.user
-// TODO: issue 401 (NOT 403) when token is missing / invalid / expired
+// Verify JWT, decode { sub, role }, attach to req.user.
+// 401 (NOT 403) when token is missing / invalid / expired.
 export const authenticate = (
-  _req: Request,
-  _res: Response,
+  req: Request,
+  res: Response,
   next: NextFunction,
 ) => {
-  next();
+  const header = req.headers.authorization;
+
+  if (!header?.startsWith("Bearer ")) {
+    return res.status(401).json({ success: false, error: "No token provided" });
+  }
+
+  try {
+    const token = header.slice(7);
+    const payload = jwt.verify(token, process.env.JWT_SECRET!) as { sub: string; role: Role };
+    req.user = { sub: payload.sub, role: payload.role };
+    next();
+  } catch {
+    return res.status(401).json({ success: false, error: "Invalid or expired token" });
+  }
 };
