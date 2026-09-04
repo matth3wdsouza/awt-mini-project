@@ -10,7 +10,6 @@ export default function Register() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState("waiter");
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -29,7 +28,7 @@ export default function Register() {
     }
     setSubmitting(true);
     try {
-      await register(email, password, role);
+      await register(email, password);
       navigate("/login", { state: { registered: email } });
     } catch (err) {
       setError(err.message);
@@ -53,11 +52,7 @@ export default function Register() {
         value={password}
         onChange={(e) => setPassword(e.target.value)}
       />
-      <select value={role} onChange={(e) => setRole(e.target.value)}>
-        <option value="waiter">Waiter</option>
-        <option value="kitchen">Kitchen</option>
-        <option value="manager">Manager</option>
-      </select>
+      <div className="hint">New accounts are created by staff as waiters. Kitchen and manager accounts are seeded — see README.</div>
       {weak && password.length > 0 && (
         <div className="error">Password must be at least 8 characters</div>
       )}

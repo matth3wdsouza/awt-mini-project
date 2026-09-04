@@ -5,6 +5,13 @@ import type { RegisterBody, LoginBody, ChangePasswordBody, UserDoc, AuthResponse
 import { AppError, ConflictError, NotFoundError, ValidationError } from "../../../shared/types";
 
 export async function register(body: RegisterBody): Promise<UserDoc> {
+  // Self-registration must never grant a privileged role. Waiter is the only
+  // role created through the public endpoint; kitchen and manager accounts
+  // are created by the seed script (see seed.ts / README), never by a client.
+  if (body.role && body.role !== "waiter") {
+    throw new AppError("Privileged roles cannot be self-registered", 403);
+  }
+
   const existing = await UserModel.findOne({ email: body.email.toLowerCase() });
   if (existing) throw new ConflictError("Email already registered");
 
@@ -13,7 +20,7 @@ export async function register(body: RegisterBody): Promise<UserDoc> {
   const user = new UserModel({
     email: body.email,
     passwordHash: body.password,
-    role: body.role,
+    role: "waiter",
   });
 
   await user.save();
@@ -47,7 +54,9 @@ export async function login(body: LoginBody): Promise<AuthResponse & { refreshTo
   return { accessToken, refreshToken, user: user.toJSON() as UserDoc };
 }
 
-export async function refresh(token: string): Promise<{ accessToken: string }> {
+export async function refresh(
+  token: string,
+): Promise<{ accessToken: string; refreshToken: string }> {
   let payload: { sub: string; version: number };
 
   try {
@@ -63,13 +72,25 @@ export async function refresh(token: string): Promise<{ accessToken: string }> {
     throw new AppError("Session invalidated — please log in again", 401);
   }
 
+  // Rotation: bump the version so this token is immediately stale, then
+  // issue a fresh refresh token carrying the new version. No token store
+  // needed — the version number is the single rotating credential.
+  user.refreshTokenVersion += 1;
+  await user.save();
+
   const accessToken = jwt.sign(
     { sub: user._id, role: user.role },
     process.env.JWT_SECRET!,
     { expiresIn: "15m" },
   );
 
-  return { accessToken };
+  const refreshToken = jwt.sign(
+    { sub: user._id, version: user.refreshTokenVersion },
+    process.env.JWT_REFRESH_SECRET!,
+    { expiresIn: "7d" },
+  );
+
+  return { accessToken, refreshToken };
 }
 
 export async function logout(userId: string): Promise<void> {

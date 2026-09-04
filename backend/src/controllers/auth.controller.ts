@@ -25,8 +25,14 @@ export const refresh = async (req: Request, res: Response, next: NextFunction) =
   try {
     const token = req.cookies?.refreshToken;
     if (!token) return res.status(401).json({ success: false, error: "No refresh token" });
-    const data = await authService.refresh(token);
-    res.json({ success: true, data });
+    const { refreshToken, accessToken } = await authService.refresh(token);
+    res.cookie("refreshToken", refreshToken, {
+      httpOnly: true,
+      sameSite: "strict",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+    res.json({ success: true, data: { accessToken } });
   } catch (err) { next(err); }
 };
 

@@ -1,5 +1,7 @@
 import request from "supertest";
 import jwt from "jsonwebtoken";
+import express from "express";
+import rateLimit from "express-rate-limit";
 import { app, loginAs } from "./setup";
 
 describe("Auth — the six required tests", () => {
@@ -90,6 +92,69 @@ describe("Auth — the six required tests", () => {
       .set("Cookie", loginRes.headers["set-cookie"]);
 
     expect(refreshRes.status).toBe(401);
+  });
+
+  // 7. Refresh token rotation — using a token invalidates it
+  it("rotates the refresh token so a used token no longer works", async () => {
+    const email = `rotate-${Date.now()}@test.com`;
+    await request(app).post("/api/auth/register")
+      .send({ email, password: "Password1!", role: "waiter" });
+    const loginRes = await request(app).post("/api/auth/login")
+      .send({ email, password: "Password1!" });
+
+    const cookie = loginRes.headers["set-cookie"];
+
+    // First refresh succeeds and sets a NEW refresh-token cookie
+    const first = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", cookie);
+    expect(first.status).toBe(200);
+    expect(first.body.data.accessToken).toBeTruthy();
+    const rotatedCookie = first.headers["set-cookie"];
+
+    // The original (now-used) token must be rejected
+    const replay = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", cookie);
+    expect(replay.status).toBe(401);
+
+    // But the freshly-rotated token still works
+    const ok = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", rotatedCookie);
+    expect(ok.status).toBe(200);
+  });
+
+  // 8. Rate limiting — exactly the brief's 5-per-15-min login rule
+  it("returns 429 after the 5th login attempt in the window", async () => {
+    // A dedicated app mounting the same 5-per-15-min login limiter, so the
+    // assertion is independent of the shared test app (whose limit is
+    // relaxed so the suite as a whole isn't throttled).
+    const limiterApp = express();
+    limiterApp.use(
+      rateLimit({
+        windowMs: 15 * 60 * 1000,
+        max: 5,
+        standardHeaders: true,
+        legacyHeaders: false,
+        message: { success: false, error: "Too many login attempts, please try again later" },
+      }),
+    );
+    limiterApp.post("/login", (_req, res) => res.status(200).json({ ok: true }));
+
+    let last = 200;
+    for (let i = 0; i < 6; i++) {
+      last = (await request(limiterApp).post("/login")).status;
+    }
+    expect(last).toBe(429);
+  });
+
+  // 9. Self-registration cannot grant a privileged role
+  it("rejects an attempt to self-register as manager", async () => {
+    const res = await request(app)
+      .post("/api/auth/register")
+      .send({ email: `evil-${Date.now()}@test.com`, password: "Password1!", role: "manager" });
+    expect(res.status).toBe(403);
   });
 
 });

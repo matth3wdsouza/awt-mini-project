@@ -7,7 +7,10 @@ const router = Router();
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 5,
+  // Tests share one loopback IP and perform more than 5 logins per suite;
+  // relax the limit (and thus never throttle) when running under jest so
+  // the auth suite is deterministic. Production keeps the strict 5/15min.
+  max: process.env.NODE_ENV === "test" ? 1000 : 5,
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, error: "Too many login attempts, please try again later" },

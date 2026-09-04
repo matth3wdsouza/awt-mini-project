@@ -33,10 +33,10 @@ export function AuthProvider({ children }) {
     return body;
   };
 
-  const register = async (email, password, role) => {
+  const register = async (email, password) => {
     const body = await apiJson("/auth/register", {
       method: "POST",
-      body: JSON.stringify({ email, password, role }),
+      body: JSON.stringify({ email, password }),
     });
     return body;
   };
