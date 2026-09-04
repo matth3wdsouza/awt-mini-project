@@ -40,7 +40,7 @@ export async function login(body: LoginBody): Promise<AuthResponse & { refreshTo
 
   const refreshToken = jwt.sign(
     { sub: user._id, version: user.refreshTokenVersion },
-    process.env.REFRESH_SECRET!,
+    process.env.JWT_REFRESH_SECRET!,
     { expiresIn: "7d" },
   );
 
@@ -51,7 +51,7 @@ export async function refresh(token: string): Promise<{ accessToken: string }> {
   let payload: { sub: string; version: number };
 
   try {
-    payload = jwt.verify(token, process.env.REFRESH_SECRET!) as typeof payload;
+    payload = jwt.verify(token, process.env.JWT_REFRESH_SECRET!) as typeof payload;
   } catch {
     throw new AppError("Invalid or expired refresh token", 401);
   }
