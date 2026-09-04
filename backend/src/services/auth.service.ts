@@ -12,10 +12,11 @@ export async function register(body: RegisterBody): Promise<UserDoc> {
     throw new AppError("Privileged roles cannot be self-registered", 403);
   }
 
+  // Validate cheap inputs before touching the DB.
+  if (body.password.length < 8) throw new ValidationError("Password must be at least 8 characters");
+
   const existing = await UserModel.findOne({ email: body.email.toLowerCase() });
   if (existing) throw new ConflictError("Email already registered");
-
-  if (body.password.length < 8) throw new ValidationError("Password must be at least 8 characters");
 
   const user = new UserModel({
     email: body.email,
