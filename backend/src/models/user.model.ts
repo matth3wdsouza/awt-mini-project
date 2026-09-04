@@ -1,4 +1,5 @@
 import mongoose, { Schema, InferSchemaType } from "mongoose";
+import bcrypt from "bcryptjs";
 
 // Field-level roles for this project.
 // No Express imports, no status codes — models know nothing of HTTP.
@@ -39,16 +40,18 @@ const userSchema = new Schema(
   },
 );
 
-// TODO: pre('save') hook — hash passwordHash with bcrypt cost 12,
-// guarded by isModified so we never re-hash a hash. A controller
-// doing this hashing would be a layering violation.
-userSchema.pre("save", function (next) {
-  void this;
-  next();
+userSchema.pre("save", async function () {
+  if (!this.isModified("passwordHash")) return;
+  this.passwordHash = await bcrypt.hash(this.passwordHash, 12);
 });
 
-// TODO: override toJSON to strip passwordHash — defence in depth
-// even if some future query forgets select: false.
+userSchema.set("toJSON", {
+  transform: (_doc, ret) => {
+    delete ret.passwordHash;
+    delete ret.__v;
+    return ret;
+  },
+});
 
 export type User = InferSchemaType<typeof userSchema>;
 
