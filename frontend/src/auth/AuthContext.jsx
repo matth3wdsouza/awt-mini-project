@@ -27,8 +27,9 @@ export function AuthProvider({ children }) {
       method: "POST",
       body: JSON.stringify({ email, password }),
     });
-    setAccessToken(body.accessToken);
-    setUser(body.user);
+    const { accessToken, user } = body.data;
+    setAccessToken(accessToken);
+    setUser(user);
     return body;
   };
 
