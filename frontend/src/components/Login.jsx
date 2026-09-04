@@ -9,6 +9,7 @@ export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
   const from = location.state?.from?.pathname || "/";
+  const registered = location.state?.registered?.trim() || null;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -48,6 +49,7 @@ export default function Login() {
         value={password}
         onChange={(e) => setPassword(e.target.value)}
       />
+      {registered && <div className="info">Account created for {registered} — please log in.</div>}
       {error && <div className="error">{error}</div>}
       <button className="btn" type="submit" disabled={submitting}>
         {submitting ? "Logging in…" : "Log in"}

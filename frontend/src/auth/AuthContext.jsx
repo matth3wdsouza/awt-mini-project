@@ -15,7 +15,7 @@ export function AuthProvider({ children }) {
     });
 
     apiJson("/auth/me")
-      .then((body) => setUser(body.data?.user ?? null))
+      .then((body) => setUser(body.data ?? null))
       .catch(() => setUser(null))
       .finally(() => setLoading(false));
 
@@ -37,8 +37,6 @@ export function AuthProvider({ children }) {
       method: "POST",
       body: JSON.stringify({ email, password, role }),
     });
-    setAccessToken(body.accessToken);
-    setUser(body.user);
     return body;
   };
 

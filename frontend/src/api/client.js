@@ -44,8 +44,8 @@ async function refreshAccessToken() {
       .then(async (res) => {
         if (!res.ok) throw new Error("refresh failed");
         const body = await res.json();
-        setAccessToken(body.accessToken);
-        return body.accessToken;
+        setAccessToken(body.data.accessToken);
+        return body.data.accessToken;
       })
       .finally(() => {
         refreshPromise = null;

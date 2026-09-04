@@ -30,7 +30,7 @@ export default function Register() {
     setSubmitting(true);
     try {
       await register(email, password, role);
-      navigate("/");
+      navigate("/login", { state: { registered: email } });
     } catch (err) {
       setError(err.message);
     } finally {
