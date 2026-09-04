@@ -1,8 +1,8 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { UserModel } from "../models/user.model";
-import type { RegisterBody, LoginBody, UserDoc, AuthResponse } from "../../../shared/types";
-import { AppError, ConflictError, ValidationError } from "../../../shared/types";
+import type { RegisterBody, LoginBody, ChangePasswordBody, UserDoc, AuthResponse } from "../../../shared/types";
+import { AppError, ConflictError, NotFoundError, ValidationError } from "../../../shared/types";
 
 export async function register(body: RegisterBody): Promise<UserDoc> {
   const existing = await UserModel.findOne({ email: body.email.toLowerCase() });
@@ -45,4 +45,51 @@ export async function login(body: LoginBody): Promise<AuthResponse & { refreshTo
   );
 
   return { accessToken, refreshToken, user: user.toJSON() as UserDoc };
+}
+
+export async function refresh(token: string): Promise<{ accessToken: string }> {
+  let payload: { sub: string; version: number };
+
+  try {
+    payload = jwt.verify(token, process.env.REFRESH_SECRET!) as typeof payload;
+  } catch {
+    throw new AppError("Invalid or expired refresh token", 401);
+  }
+
+  const user = await UserModel.findById(payload.sub);
+  if (!user) throw new AppError("Invalid or expired refresh token", 401);
+
+  if (payload.version !== user.refreshTokenVersion) {
+    throw new AppError("Session invalidated — please log in again", 401);
+  }
+
+  const accessToken = jwt.sign(
+    { sub: user._id, role: user.role },
+    process.env.JWT_SECRET!,
+    { expiresIn: "15m" },
+  );
+
+  return { accessToken };
+}
+
+export async function logout(userId: string): Promise<void> {
+  await UserModel.findByIdAndUpdate(userId, { $inc: { refreshTokenVersion: 1 } });
+}
+
+export async function getMe(userId: string): Promise<UserDoc> {
+  const user = await UserModel.findById(userId);
+  if (!user) throw new NotFoundError("User");
+  return user.toJSON() as UserDoc;
+}
+
+export async function changePassword(userId: string, body: ChangePasswordBody): Promise<void> {
+  const user = await UserModel.findById(userId).select("+passwordHash");
+  if (!user) throw new NotFoundError("User");
+
+  const match = await bcrypt.compare(body.currentPassword, user.passwordHash!);
+  if (!match) throw new AppError("Current password is incorrect", 401);
+
+  user.passwordHash = body.newPassword;
+  user.refreshTokenVersion += 1;
+  await user.save();
 }
