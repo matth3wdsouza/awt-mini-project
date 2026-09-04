@@ -85,14 +85,14 @@ const orderSchema = new Schema(
   },
 );
 
-// TODO: virtual `total` — sum of unitPrice * quantity across items.
+// virtual `total` — sum of unitPrice * quantity across items.
 // total is NEVER stored; it is derived on the fly.
 orderSchema.virtual("total").get(function () {
   return this.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
 });
 
-// TODO: ensure virtuals are serialised to JSON.
-//   schema.set("toJSON", { virtuals: true });
+// Ensure the total virtual is serialised to JSON.
+orderSchema.set("toJSON", { virtuals: true });
 
 export type Order = InferSchemaType<typeof orderSchema>;
 export type OrderItem = InferSchemaType<typeof orderItemSchema>;
