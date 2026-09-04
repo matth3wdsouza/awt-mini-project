@@ -40,11 +40,13 @@ An attacker sends `{"role": "manager"}` and promotes themselves.
 
 **What stops it here:** Every update endpoint uses a field whitelist. The auth controller (`auth.controller.ts`) only destructures the fields it needs from `req.body`:
 
-- `register`: only reads `email`, `password`, `role` from `req.body`
+- `register`: only reads `email`, `password` from `req.body`
 - `changePassword`: only reads `currentPassword`, `newPassword` from `req.body`
 - `login`: only reads `email`, `password` from `req.body`
 
-The `register` endpoint does accept a `role` field — this is intentional per the project design (seeds one user per role). In production this would be restricted to managers, but for this project's seed workflow it is open.
+`register` **rejects any privileged role with 403** (see §7, item "Role field in
+register body"). Only the waiter role can self-register; kitchen and manager
+accounts are created by `seed.ts`, not by clients.
 
 No endpoint passes raw `req.body` into `findByIdAndUpdate` or any Mongoose mutation.
 
@@ -96,5 +98,5 @@ Be honest about what was not implemented:
 | **No JWT blocklisting** | Access tokens remain valid until expiry (15 min) after logout or password change | Access token TTL is short (15 min); refresh token version bump invalidates all refresh tokens on password change |
 | **No account lockout** | An attacker can attempt unlimited passwords across different accounts | Rate limiter limits per-IP attempts; in production, add exponential backoff or lockout after N failures per account |
 | **No IP allowlisting** | Any IP can attempt login | Rate limiter provides per-IP throttling; in production, use a WAF or IP reputation service |
-| **Role field in register body** | Any caller can register as any role | Acceptable for this project's seed workflow; in production, role assignment would be manager-only |
+| **Role field in register body** | A caller could try to register as a privileged role | Closed — `register` rejects `kitchen`/`manager` with 403; privileged accounts are created only by `seed.ts` |
 | **No CSRF protection on refresh** | Refresh token is in an httpOnly cookie, but no CSRF token | `sameSite: "strict"` on the cookie provides strong CSRF mitigation for modern browsers |
