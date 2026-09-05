@@ -19,13 +19,19 @@ export const ownership = async (
 ) => {
   if (req.user?.role !== "waiter") return next();
 
-  const order = await OrderModel.findById(req.params.id).select("createdBy");
-  if (!order) {
-    return res.status(404).json({ success: false, error: "Order not found" });
-  }
+  // try/catch is required: Express 4 does not forward rejected promises from
+  // async middleware to the error handler automatically.
+  try {
+    const order = await OrderModel.findById(req.params.id).select("createdBy");
+    if (!order) {
+      return res.status(404).json({ success: false, error: "Order not found" });
+    }
 
-  if (order.createdBy.toString() !== req.user.sub) {
-    return res.status(403).json({ success: false, error: "Forbidden" });
+    if (order.createdBy.toString() !== req.user.sub) {
+      return res.status(403).json({ success: false, error: "Forbidden" });
+    }
+  } catch (err) {
+    return next(err);
   }
 
   next();
