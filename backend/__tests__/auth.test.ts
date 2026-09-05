@@ -157,4 +157,16 @@ describe("Auth — the six required tests", () => {
     expect(res.status).toBe(403);
   });
 
+  // 10. NoSQL injection via $ne in the login filter is rejected outright
+  it("rejects a NoSQL injection attempt on the login email filter", async () => {
+    const res = await request(app)
+      .post("/api/auth/login")
+      .send({ email: { $ne: null }, password: { $ne: null } });
+
+    // Mongoose casts $ne:null through a String field without error, so the
+    // schema alone is not a sanitizer. The runtime string guard in the auth
+    // service must reject the object payload — 422, not a 401 comparison.
+    expect(res.status).toBe(422);
+  });
+
 });

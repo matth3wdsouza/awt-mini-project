@@ -4,12 +4,22 @@ import { UserModel } from "../models/user.model";
 import type { RegisterBody, LoginBody, ChangePasswordBody, UserDoc, AuthResponse } from "../../../shared/types";
 import { AppError, ConflictError, NotFoundError, ValidationError } from "../../../shared/types";
 
+// Runtime type guard. Mongoose does NOT reject an object like
+// {"$ne": null} for a String field — it casts through and matches
+// arbitrary documents. The schema is NOT a sanitizer. Reject any
+// non-string credential before it can reach a query filter.
+const isString = (v: unknown): v is string => typeof v === "string";
+
 export async function register(body: RegisterBody): Promise<UserDoc> {
   // Self-registration must never grant a privileged role. Waiter is the only
   // role created through the public endpoint; kitchen and manager accounts
   // are created by the seed script (see seed.ts / README), never by a client.
   if (body.role && body.role !== "waiter") {
     throw new AppError("Privileged roles cannot be self-registered", 403);
+  }
+
+  if (!isString(body.email) || !isString(body.password)) {
+    throw new ValidationError("Email and password are required");
   }
 
   // Validate cheap inputs before touching the DB.
@@ -29,6 +39,12 @@ export async function register(body: RegisterBody): Promise<UserDoc> {
 }
 
 export async function login(body: LoginBody): Promise<AuthResponse & { refreshToken: string }> {
+  // Same NoSQL-injection guard as register: reject non-string credentials
+  // before they reach the query filter.
+  if (!isString(body.email) || !isString(body.password)) {
+    throw new ValidationError("Email and password are required");
+  }
+
   const FAIL = new AppError("Invalid credentials", 401);
 
   const user = await UserModel.findOne({ email: body.email }).select("+passwordHash");
