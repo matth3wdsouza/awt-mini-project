@@ -15,15 +15,20 @@ User.findOne({ email: req.body.email, password: req.body.password })
 
 An attacker sends `{"email": {"$ne": null}, "password": {"$ne": null"}}` and the query matches every user, logging in as the first one.
 
-**What stops it here:** Mongoose validates field types against the schema. The `email` field is defined as `type: String` — when a request body contains `"email": {"$ne": null}`, Mongoose rejects the document before the query runs because an object is not a string. No explicit sanitisation is needed; the schema is the sanitiser.
-
-Additionally, our auth service never passes raw user input into a query filter. The `login` function in `auth.service.ts:17` does:
+**What stops it here — and why the schema alone is NOT enough:** Mongoose casts `{"$ne": null}` through a `String` field without raising a `CastError` (verified empirically against this codebase's schema — the query runs and matches documents). So the "schema is the sanitiser" claim is false and the real defence is a **runtime string guard in the auth service** (`auth.service.ts`):
 
 ```ts
-const user = await UserModel.findOne({ email: body.email }).select("+passwordHash");
+const isString = (v: unknown): v is string => typeof v === "string";
+
+if (!isString(body.email) || !isString(body.password)) {
+  throw new ValidationError("Email and password are required");
+}
 ```
 
-`body.email` is typed as `string` in `LoginBody` (shared/types.ts:67), and Express `express.json()` parses the body, but Mongoose enforces the schema type at the driver level — an object like `{"$ne": null}` would fail type validation.
+Every credential reaching a query filter must be a genuine string — an object like `{"$ne": null}` is rejected with 422 *before* the query runs. There are two further layers even if the guard were bypassed:
+
+1. The password is **never part of the query** — it is compared separately via `bcrypt.compare`, so an injected operator can only select a candidate account, never authenticate without the real password.
+2. `LoginBody` and `RegisterBody` are typed (`shared/types.ts`), and any update endpoint whitelists fields, so no raw `req.body` is ever spread into a filter or mutation.
 
 ---
 
