@@ -54,14 +54,12 @@ No endpoint passes raw `req.body` into `findByIdAndUpdate` or any Mongoose mutat
 
 ## 3. IDOR — Waiter Cross-Order Access
 
-**Design decision:** In a restaurant, waiters may need to cover for colleagues during breaks or shift handovers. An open order created by one waiter is visible and editable by any waiter. This is a **deliberate operational choice**, not an oversight. The IDOR target (waiter1 modifying waiter2's order) is intentionally allowed at the route level.
+**Design decision:** In a restaurant, waiters may need to cover for colleagues during breaks or shift handovers. In this project, **reads are open across waiters** (any waiter may view any open order) but **writes are scoped to the creating waiter**: one waiter may not add, edit or remove items on another waiter's order. This matches the permission matrix in DESIGN.md and the auth suite's IDOR test (which asserts 403 for a cross-waiter write).
 
-**Where it is closed:** The field-level whitelist in the order service (Member 2's responsibility) enforces that:
+**Where it is closed:** Cross-waiter writes are rejected by the `ownership` middleware on the order routes, which compares `order.createdBy` against `req.user.sub`. The field-level whitelist in the order service (Member 2's responsibility) additionally enforces that:
 - Waiters can only edit items while `status = placed`
 - Kitchen staff cannot modify items or prices
 - Only managers can advance to `paid`
-
-The route-level `authorize` middleware prevents unauthenticated access, but cross-waiter order access is permitted by design.
 
 > *Note: curl transcripts will be added once order routes are fully implemented.*
 

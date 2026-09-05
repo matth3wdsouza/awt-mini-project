@@ -57,6 +57,14 @@ const statusHistoryEntry = new Schema(
 
 const orderSchema = new Schema(
   {
+    // Owner — needed by the ownership middleware (IDOR guard): cross-waiter
+    // WRITES are rejected by comparing this against req.user.sub. Reads stay
+    // open across waiters by design (see DESIGN.md / SECURITY.md).
+    createdBy: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
     tableNumber: {
       type: Number,
       required: true,
