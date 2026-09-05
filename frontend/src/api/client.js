@@ -33,6 +33,11 @@ export function clearAccessToken() {
   notify();
 }
 
+// Lets subscribers distinguish "token set" from "token cleared" (logout).
+export function getAccessToken() {
+  return accessToken;
+}
+
 async function refreshAccessToken() {
   // POST /api/auth/refresh with the httpOnly cookie sent automatically.
   // Exactly one refresh at a time, shared across concurrent 401s.

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { apiJson, subscribe, clearAccessToken, setAccessToken } from "../api/client";
+import { apiJson, subscribe, clearAccessToken, setAccessToken, getAccessToken } from "../api/client";
 
 const AuthContext = createContext(null);
 
@@ -10,8 +10,11 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // When the client clears the token (failed refresh, explicit logout) the
+    // UI must log out too, else the navbar still shows a logged-in user whose
+    // every API call now 401s. §10.6 "if the refresh also fails, it logs out".
     const unsub = subscribe(() => {
-      // token changed; nothing to update here beyond user lifecycle
+      if (!getAccessToken()) setUser(null);
     });
 
     apiJson("/auth/me")
