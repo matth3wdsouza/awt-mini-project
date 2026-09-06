@@ -80,8 +80,8 @@ manager accounts are created exclusively by this script.
 
 | Method | Path | Notes | Status |
 |---|---|---|---|
-| GET | `/api/menu` | List menu (all authenticated roles) | TODO |
-| POST/PATCH/DELETE | `/api/menu` | Full CRUD, manager only | TODO |
+| GET | `/api/menu` | List menu (all authenticated roles) | done |
+| POST/PATCH/DELETE | `/api/menu` | Full CRUD, manager only | done |
 | POST | `/api/orders` | Create order | TODO |
 | GET | `/api/orders?status=preparing` | Kitchen board feed | TODO |
 | POST | `/api/orders/:id/items` | Add line | TODO |
