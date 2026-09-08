@@ -1,19 +1,34 @@
 import { Router } from "express";
+import { authenticate } from "../middleware/authenticate";
+import { authorize } from "../middleware/authorize";
+import { ownership } from "../middleware/ownership";
+import * as ctrl from "../controllers/order.controller";
 
 const router = Router();
 
-// NOTE for this project: all three roles hit the SAME order document.
-// Route-level role checks are NOT enough — field-level whitelists are
-// enforced in order.service. Route guards here only gate access broadly.
-//
-// TODO:
-//   GET  /report            -> end-of-day summary (event-loop evidence)
-//   POST /                  -> create order          [waiter, manager]
-//   GET  /?status=preparing -> kitchen board feed    [kitchen, manager, waiter]
-//   GET  /:id               -> read order            [all, ownership?]
-//   POST /:id/items         -> add line  [waiter while placed, manager]
-//   PATCH /:id/items/:itemId-> edit line [waiter while placed, manager]
-//   DELETE /:id/items/:itemId-> remove line [waiter while placed, manager]
-//   PATCH /:id/status       -> advance machine  [kitchen, manager]
-//
+// All three roles hit the SAME order document, so route-level guards only
+// gate access broadly. Field-level authorization (ownership, "while placed",
+// the unitPrice/status whitelist) is enforced in order.service — never
+// declared here as an `if` (brief §9.1).
+
+// GET /report MUST come before GET /:id, or Express matches "report" as an id.
+router.get("/report", authenticate, authorize("manager"), ctrl.report);
+
+// Create an order — waiter and manager. (Kitchen is route-gated off.)
+router.post("/", authenticate, authorize("waiter", "manager"), ctrl.create);
+
+// Kitchen board feed — open to every authenticated role. Reads have no
+// ownership scoping by design (DESIGN.md / SECURITY.md IDOR decision).
+router.get("/", authenticate, ctrl.list);
+router.get("/:id", authenticate, ctrl.getById);
+
+// Line-item writes: scoped to the creating waiter while `placed` (ownership
+// middleware), manager always. Kitchen is denied at route level.
+router.post("/:id/items", authenticate, authorize("waiter", "manager"), ownership, ctrl.addItem);
+router.patch("/:id/items/:itemId", authenticate, authorize("waiter", "manager"), ownership, ctrl.updateItem);
+router.delete("/:id/items/:itemId", authenticate, authorize("waiter", "manager"), ownership, ctrl.removeItem);
+
+// State machine advancement — kitchen and manager only.
+router.patch("/:id/status", authenticate, authorize("kitchen", "manager"), ctrl.advanceStatus);
+
 export default router;
