@@ -179,4 +179,40 @@ describe("Order Routes", () => {
     expect(ok.body.data.mode).toBe("async");
     expect(typeof ok.body.data.durationMs).toBe("number");
   });
+
+  // Hard part §5 "live updates without a refresh": the server sends an ETag and
+  // answers 304 (no body) while nothing has changed. Express's built-in weak
+  // ETag does the freshness test on res.json — this proves the full cycle.
+  it("conditional polling: 200 + ETag, then 304 unchanged, then 200 with a new ETag after a change", async () => {
+    const first = await request(app)
+      .get("/api/orders")
+      .set("Authorization", `Bearer ${kitchen}`);
+    expect(first.status).toBe(200);
+    const etag = first.headers["etag"] as string;
+    expect(etag).toBeTruthy();
+
+    // The second custom response header (§8 #2): X-Request-Id on every reply.
+    expect(first.headers["x-request-id"]).toBeTruthy();
+
+    const unchanged = await request(app)
+      .get("/api/orders")
+      .set("Authorization", `Bearer ${kitchen}`)
+      .set("If-None-Match", etag);
+    expect(unchanged.status).toBe(304);
+    expect(unchanged.text).toBe(""); // no body re-transmitted
+    expect(unchanged.headers["etag"]).toBe(etag);
+
+    await request(app)
+      .post("/api/orders")
+      .set("Authorization", `Bearer ${waiter}`)
+      .send({ tableNumber: 7, items: [] });
+
+    const changed = await request(app)
+      .get("/api/orders")
+      .set("Authorization", `Bearer ${kitchen}`)
+      .set("If-None-Match", etag);
+    expect(changed.status).toBe(200);
+    expect(changed.headers["etag"]).not.toBe(etag);
+    expect(changed.body.data).toHaveLength(1);
+  });
 });
