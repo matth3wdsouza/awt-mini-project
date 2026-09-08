@@ -108,6 +108,7 @@ export interface AddOrderItemBody {
 export interface UpdateOrderItemBody {
   quantity?: number;
   notes?: string;
+  unitPrice?: number; // manager-only (brief §6: manager may apply discounts)
 }
 
 export interface UpdateOrderStatusBody {
