@@ -26,6 +26,8 @@ export interface OrderItemEmbed {
 
 export interface OrderDoc {
   _id: string;
+  createdBy: string;
+  createdByEmail?: string; // present when the waiter ref is populated (reads)
   tableNumber: number;
   status: OrderStatus;
   items: OrderItemEmbed[];

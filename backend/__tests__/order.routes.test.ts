@@ -166,6 +166,22 @@ describe("Order Routes", () => {
     expect(res.headers["x-total-count"]).toBe("2");
   });
 
+  // §8 #3 — ObjectId + ref + populate: the kitchen board names the waiter who
+  // placed each order (identity only; prices come from the snapshot).
+  it("populates the waiter's email into the kitchen board feed", async () => {
+    await request(app)
+      .post("/api/orders")
+      .set("Authorization", `Bearer ${waiter}`)
+      .send({ tableNumber: 8, items: [] });
+
+    const res = await request(app)
+      .get("/api/orders")
+      .set("Authorization", `Bearer ${kitchen}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data[0].createdByEmail).toMatch(/@test\.com$/);
+  });
+
   it("serves the end-of-day report (manager only) with a duration", async () => {
     const denied = await request(app)
       .get("/api/orders/report")

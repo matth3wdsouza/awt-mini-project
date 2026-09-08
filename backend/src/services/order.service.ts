@@ -39,8 +39,6 @@ export interface Performer {
 }
 
 // A helper to expand the embedded OrderItem for response serialization.
-
-// A helper to expand the embedded OrderItem for response serialization.
 const toItemResponse = (item: {
   _id?: unknown;
   menuItem?: unknown;
@@ -131,7 +129,9 @@ export async function create(
 // ————————————————————————————————————————————————————————————
 export async function list(status?: OrderStatus) {
   const filter = status ? { status } : {};
-  const orders = await OrderModel.find(filter).sort({ placedAt: 1 });
+  const orders = await OrderModel.find(filter)
+    .sort({ placedAt: 1 })
+    .populate("createdBy", "email");
   return orders.map(responseOrder);
 }
 
@@ -142,7 +142,7 @@ export async function getById(id: string) {
   if (!mongoose.Types.ObjectId.isValid(id)) {
     throw new NotFoundError("Order");
   }
-  const order = await OrderModel.findById(id);
+  const order = await OrderModel.findById(id).populate("createdBy", "email");
   if (!order) throw new NotFoundError("Order");
   return responseOrder(order);
 }
@@ -477,11 +477,20 @@ function statusAllowedFor(role: Role): OrderStatus[] {
 }
 
 // Serialize a Mongoose order document into the shared OrderDoc shape,
-// expanding the embedded subdocuments and the virtual `total`.
+// expanding the embedded subdocuments and the virtual `total`. createdBy is
+// sometimes populated (reads — the kitchen board names the waiter) and
+// sometimes a bare ObjectId (writes), so handle both.
 function responseOrder(order: any) {
+  const createdBy: unknown = order.createdBy;
+  const populated =
+    typeof createdBy === "object" &&
+    createdBy !== null &&
+    typeof (createdBy as { email?: unknown }).email === "string";
+
   return {
     _id: String(order._id),
-    createdBy: String(order.createdBy),
+    createdBy: String(populated ? (createdBy as { _id: unknown })._id : createdBy),
+    createdByEmail: populated ? (createdBy as { email: string }).email : undefined,
     tableNumber: order.tableNumber,
     status: order.status,
     items: (order.items ?? []).map(toItemResponse),
