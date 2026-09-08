@@ -33,10 +33,12 @@ export const VALID_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   paid: [],
 };
 
-interface Performer {
+export interface Performer {
   userId: string;
   role: Role;
 }
+
+// A helper to expand the embedded OrderItem for response serialization.
 
 // A helper to expand the embedded OrderItem for response serialization.
 const toItemResponse = (item: {
