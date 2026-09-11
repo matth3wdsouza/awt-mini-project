@@ -102,3 +102,28 @@ export async function apiJson(path, options) {
   }
   return body;
 }
+
+// Conditional GET for live polling (§5). Sends the last ETag as
+// If-None-Match so the server can answer 304 Not Modified when nothing
+// changed. Returns { notModified, data, etag } — the caller decides
+// whether to re-render, keeping the kitchen board idle on a 304.
+export async function apiJsonConditional(path, { etag } = {}) {
+  const headers = etag ? { "If-None-Match": etag } : undefined;
+  const res = await apiFetch(path, { headers });
+
+  if (res.status === 304) {
+    return { notModified: true, data: null, etag };
+  }
+
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    const err = new Error(body?.error || "Request failed");
+    err.status = res.status;
+    throw err;
+  }
+  return {
+    notModified: false,
+    data: body.data ?? null,
+    etag: res.headers.get("etag") ?? null,
+  };
+}
