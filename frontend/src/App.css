@@ -145,6 +145,27 @@ body {
   background: var(--danger);
 }
 
+.kcard-items {
+  font-size: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.kitem-qty {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.kitem-note {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.kcard-meta {
+  font-size: 0.8rem;
+}
+
 .btn.kadvance {
   align-self: flex-start;
   font-size: 0.85rem;

@@ -1,6 +1,7 @@
 // One order card on the kitchen board. Shows the table, how long the order
-// has been waiting (colour-coded from placedAt), the waiter who placed it,
-// and — for orders the kitchen can still advance — the advance button.
+// has been waiting (colour-coded from placedAt), the items being cooked
+// (with the waiter's per-line notes), the waiter who placed it, and — for
+// orders the kitchen can still advance — the advance button.
 // The wait chip is neutral-fresh (green) under 5m, amber at 5–10m and red
 // after 10m.
 const waitInfo = (placedAt) => {
@@ -29,12 +30,18 @@ export default function OrderCard({ order, onAdvance, pending }) {
         <strong>Table {order.tableNumber}</strong>
         <span className={`kchip ${wait.cls}`}>{wait.label}</span>
       </div>
-      <div className="muted">
-        {order.items?.length ?? 0} items · €{order.total.toFixed(2)}
+      <div className="kcard-items">
+        {(order.items ?? []).map((it) => (
+          <div className="kitem" key={it._id}>
+            <span className="kitem-qty">{it.quantity}×</span> {it.nameSnapshot}
+            {it.notes && <span className="kitem-note"> — {it.notes}</span>}
+          </div>
+        ))}
       </div>
-      {order.createdByEmail && (
-        <div className="kwaiter muted">by {order.createdByEmail}</div>
-      )}
+      <div className="kcard-meta muted">
+        €{order.total.toFixed(2)}
+        {order.createdByEmail && <> · by {order.createdByEmail}</>}
+      </div>
       {next && (
         <button
           className="btn kadvance"
