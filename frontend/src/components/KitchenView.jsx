@@ -1,15 +1,21 @@
 import { useEffect, useState } from "react";
 import { apiJson } from "../api/client";
+import OrderCard from "./OrderCard";
 
 const COLUMNS = ["placed", "preparing", "served", "paid"];
 
-// Kitchen view: columns per status, cards moving between them.
-// Polls GET /api/orders on an interval — remembering to clear it
-// on unmount. Conditional-request (ETag / 304) support comes later.
+// Kitchen view: columns per status, cards moving between them as orders
+// advance. Polls GET /api/orders on a 3s interval — remembering to clear
+// it on unmount (§5). A 30s ticker re-renders just the wait-time chips
+// without refetching, so colours stay live even when a conditional poll
+// returns 304.
 export default function KitchenView() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [boardError, setBoardError] = useState(null);
+  const [advancingId, setAdvancingId] = useState(null);
+  const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
     const load = () =>
@@ -20,9 +26,31 @@ export default function KitchenView() {
 
     load();
     const id = setInterval(load, 3000); // live polling
+    const ticker = setInterval(() => setNow(Date.now()), 30000); // wait chips
 
-    return () => clearInterval(id); // clear on unmount
+    return () => {
+      clearInterval(id); // clear on unmount
+      clearInterval(ticker);
+    };
   }, []);
+
+  const advance = async (order, next) => {
+    setBoardError(null);
+    setAdvancingId(order._id);
+    try {
+      await apiJson(`/orders/${order._id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: next }),
+      });
+      setOrders((prev) =>
+        prev.map((o) => (o._id === order._id ? { ...o, status: next } : o)),
+      );
+    } catch (e) {
+      setBoardError(e.message);
+    } finally {
+      setAdvancingId(null);
+    }
+  };
 
   if (loading) return <div className="loading">Loading kitchen board…</div>;
   if (error) return <div className="loading">Error: {error}</div>;
@@ -30,20 +58,32 @@ export default function KitchenView() {
   return (
     <section>
       <h2>Kitchen Display</h2>
+      {boardError && <div className="error">{boardError}</div>}
       <div className="kboard">
-        {COLUMNS.map((status) => (
-          <div className="kcolumn" key={status}>
-            <div className="kcolumn-header">{status}</div>
-            {orders
-              .filter((o) => o.status === status)
-              .map((o) => (
-                <div className="kcard" key={o._id}>
-                  <strong>Table {o.tableNumber}</strong>
-                  <div>{o.items?.length ?? 0} items</div>
-                </div>
-              ))}
-          </div>
-        ))}
+        {COLUMNS.map((status) => {
+          const column = orders
+            .filter((o) => o.status === status)
+            .map((o) => (
+              <OrderCard
+                key={o._id}
+                order={o}
+                onAdvance={advance}
+                pending={advancingId === o._id}
+              />
+            ));
+          return (
+            <div className="kcolumn" key={status}>
+              <div className="kcolumn-header">
+                {status} ({column.length})
+              </div>
+              {column.length === 0 ? (
+                <div className="kempty muted">None</div>
+              ) : (
+                column
+              )}
+            </div>
+          );
+        })}
       </div>
     </section>
   );

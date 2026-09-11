@@ -106,14 +106,56 @@ body {
   padding: 0.5rem 0.75rem;
   border-radius: 6px;
   margin-bottom: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
 }
 
-.kcard.waiting-old {
+.kcard.waiting-amber {
   border-left-color: var(--warn);
+  background: #fdf6e3;
 }
 
-.kcard.waiting-vold {
+.kcard.waiting-red {
   border-left-color: var(--danger);
+  background: #fdeef0;
+}
+
+.kcard-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.kchip {
+  background: var(--ok);
+  color: #fff;
+  font-size: 0.75rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.kchip.waiting-amber {
+  background: var(--warn);
+}
+
+.kchip.waiting-red {
+  background: var(--danger);
+}
+
+.btn.kadvance {
+  align-self: flex-start;
+  font-size: 0.85rem;
+  padding: 0.3rem 0.75rem;
+  margin-top: 0.25rem;
+}
+
+.kempty {
+  font-size: 0.85rem;
+  text-align: center;
+  padding: 1rem 0;
 }
 
 /* ─── Forms ────────────────────────────────────────────── */
