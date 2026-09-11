@@ -15,6 +15,9 @@ export default function Navbar() {
             <NavLink to="/">Waiter</NavLink>
           )}
           <NavLink to="/kitchen">Kitchen</NavLink>
+          {user.role === "manager" && (
+            <NavLink to="/manager">Manager</NavLink>
+          )}
           <span>{user.email}</span>
           <button onClick={logout}>Logout</button>
         </div>

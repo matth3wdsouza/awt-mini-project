@@ -4,6 +4,7 @@ import { useAuth } from "./auth/AuthContext";
 import Navbar from "./components/Navbar";
 import WaiterView from "./components/WaiterView";
 import KitchenView from "./components/KitchenView";
+import ManagerView from "./components/ManagerView";
 import Login from "./components/Login";
 import Register from "./components/Register";
 
@@ -36,6 +37,15 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <KitchenView />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/manager"
+            element={
+              <ProtectedRoute role="manager">
+                <ManagerView />
               </ProtectedRoute>
             }
           />
