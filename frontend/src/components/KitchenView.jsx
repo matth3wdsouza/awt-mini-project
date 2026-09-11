@@ -1,14 +1,14 @@
-import { useEffect, useState } from "react";
-import { apiJson } from "../api/client";
+import { useEffect, useRef, useState } from "react";
+import { apiJson, apiJsonConditional } from "../api/client";
 import OrderCard from "./OrderCard";
 
 const COLUMNS = ["placed", "preparing", "served", "paid"];
 
 // Kitchen view: columns per status, cards moving between them as orders
 // advance. Polls GET /api/orders on a 3s interval — remembering to clear
-// it on unmount (§5). A 30s ticker re-renders just the wait-time chips
-// without refetching, so colours stay live even when a conditional poll
-// returns 304.
+// it on unmount (§5). The poll is CONDITIONAL: the last ETag is sent as
+// If-None-Match, and a 304 keeps the board untouched (no state update,
+// no re-render). A 30s ticker still refreshes just the wait-time chips.
 export default function KitchenView() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -16,11 +16,16 @@ export default function KitchenView() {
   const [boardError, setBoardError] = useState(null);
   const [advancingId, setAdvancingId] = useState(null);
   const [now, setNow] = useState(Date.now());
+  const etagRef = useRef(null);
 
   useEffect(() => {
     const load = () =>
-      apiJson("/orders")
-        .then((body) => setOrders(body.data ?? []))
+      apiJsonConditional("/orders", { etag: etagRef.current })
+        .then((result) => {
+          if (result.notModified) return; // nothing changed — keep the board
+          etagRef.current = result.etag;
+          setOrders(result.data ?? []);
+        })
         .catch((e) => setError(e.message))
         .finally(() => setLoading(false));
 
