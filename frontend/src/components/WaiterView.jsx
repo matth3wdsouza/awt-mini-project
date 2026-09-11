@@ -18,10 +18,18 @@ export default function WaiterView() {
   const [success, setSuccess] = useState(null);
 
   useEffect(() => {
-    apiJson("/menu")
-      .then((body) => setMenu(body.data ?? []))
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+    const load = () =>
+      apiJson("/menu")
+        .then((body) => setMenu(body.data ?? []))
+        .catch((e) => setError(e.message))
+        .finally(() => setLoading(false));
+
+    load();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
   }, []);
 
   const addToDraft = (item) => {
