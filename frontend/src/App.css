@@ -427,6 +427,45 @@ body {
   color: var(--danger);
 }
 
+.menu-row {
+  flex-wrap: wrap;
+}
+
+.menu-edit {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 0.25rem 0;
+}
+
+.menu-edit input {
+  padding: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+
+.menu-edit.add-form {
+  margin-bottom: 0.75rem;
+  padding: 0.75rem;
+  background: var(--accent-bg);
+  border-radius: 6px;
+}
+
+.avail-toggle {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.sold-out-name {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
 /* ─── Responsive ───────────────────────────────────────── */
 @media (max-width: 768px) {
   .kboard {

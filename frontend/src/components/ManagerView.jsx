@@ -3,6 +3,7 @@
 // owns its own data fetching so loading and error states live with the
 // fetch that produced them (§11.3).
 import OrdersPanel from "./OrdersPanel";
+import MenuPanel from "./MenuPanel";
 
 export default function ManagerView() {
   return (
@@ -10,6 +11,7 @@ export default function ManagerView() {
       <h2>Manager</h2>
       <div className="manager-panels">
         <OrdersPanel />
+        <MenuPanel />
       </div>
     </section>
   );
