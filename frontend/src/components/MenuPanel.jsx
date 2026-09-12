@@ -72,11 +72,15 @@ export default function MenuPanel() {
 
   const saveItem = async (item, updates) => {
     setActionError(null);
-    const body = await apiJson(`/menu/${item._id}`, {
-      method: "PATCH",
-      body: JSON.stringify(updates),
-    });
-    setItems((prev) => prev.map((i) => (i._id === item._id ? body.data : i)));
+    try {
+      const body = await apiJson(`/menu/${item._id}`, {
+        method: "PATCH",
+        body: JSON.stringify(updates),
+      });
+      setItems((prev) => prev.map((i) => (i._id === item._id ? body.data : i)));
+    } catch (err) {
+      setActionError(err.message);
+    }
   };
 
   const deleteItem = async (item) => {
