@@ -52,6 +52,10 @@ npm install
 npm run dev            # http://localhost:3000 (proxies /api -> :5000)
 ```
 
+> A convenience `start.sh` that launches both servers exists on the local
+> machine only — it is gitignored because it bakes in machine-specific paths.
+> The two commands above are the reproducible route.
+
 ## Tests
 
 ```bash

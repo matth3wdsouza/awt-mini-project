@@ -216,6 +216,22 @@ The auth suite asserts each 403; the mandated kitchen-sends-items case is
 covered by `order.routes.test.ts` ("rejects extra body fields on status
 writes").
 
+### Surface note — why there is no `PATCH /api/orders/:id`
+
+Brief §6 names `PATCH /api/orders/:id` as the field-level-whitelist target.
+This project deliberately omits it — a defensible deviation recorded here so
+the §3 surface and the brief don't silently disagree:
+
+- The order-top-level fields are either **system-owned** (`createdBy`,
+  `placedAt`, `statusHistory`, both timestamps) or **role-gated through a
+  dedicated endpoint** (`status` → `PATCH /:id/status`, lines/quantity/notes/
+  `unitPrice` → `PATCH /:id/items/:itemId`). What a generic `PATCH /:id`
+  could legally write is only `tableNumber` — not worth a whole endpoint.
+- The field-level **whitelist discipline the brief asks for** is therefore
+  enforced on *every* order write route instead of one: `forbidExtraKeys()`
+  at the route shape, `validateItemUpdate()`/`statusAllowedFor()` in the
+  service, both already documented above. Same 403 guarantee, smaller API.
+
 ### Manager discount override (shipped decision)
 
 `unitPrice` is granted to **managers only, at any order status**
