@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { apiJson } from "../api/client";
 import MenuGrid from "./MenuGrid";
 import DraftOrder from "./DraftOrder";
+import PageHeader from "./PageHeader";
 
 // Waiter view: menu grid, click to add to a draft order, quantity
 // controls, submit. The draft state owns the lines + table number;
@@ -109,25 +110,62 @@ export default function WaiterView() {
   };
 
   if (loading) return <div className="loading">Loading menu…</div>;
-  if (error) return <div className="loading">Error: {error}</div>;
+
+  // §11.3: a view that fetches needs a visible error state. This one used
+  // to render errors as className="loading", which reads as "still working"
+  // rather than "failed" — and with nothing to retry with, it used to sit
+  // there permanently. The visibility listener already re-runs this load when
+  // the tab comes back, so retrying is just a matter of coming back to it.
+  if (error) {
+    return (
+      <div className="state-error">
+        <span className="state-error-title">Could not load the menu</span>
+        <span className="state-error-detail">{error}</span>
+        <span className="state-error-detail">
+          This screen reloads automatically when the tab regains focus.
+        </span>
+      </div>
+    );
+  }
 
   return (
     <section>
-      <h2>Waiter — Place an order</h2>
-      {success && <div className="success">{success}</div>}
-      <MenuGrid items={menu} lines={lines} onAdd={addToDraft} />
-      <DraftOrder
-        lines={lines}
-        tableNumber={tableNumber}
-        setTableNumber={setTableNumber}
-        setQty={setQty}
-        removeLine={removeLine}
-        setNote={setNote}
-        total={total}
-        submitting={submitting}
-        error={submitError}
-        onSubmit={submit}
+      <PageHeader
+        eyebrow="Waiter"
+        title="Place an order"
+        subtitle="Tap a dish to add it to the draft, set the quantity or a note, then send it to the kitchen with the table number."
       />
+
+      {success && (
+        <div className="success" role="status">
+          {success}
+        </div>
+      )}
+
+      <div className="waiter-grid">
+        <div>
+          <div className="section-title">
+            <h3>Menu</h3>
+            <span className="muted">
+              {menu.length} {menu.length === 1 ? "dish" : "dishes"}
+            </span>
+          </div>
+          <MenuGrid items={menu} lines={lines} onAdd={addToDraft} />
+        </div>
+
+        <DraftOrder
+          lines={lines}
+          tableNumber={tableNumber}
+          setTableNumber={setTableNumber}
+          setQty={setQty}
+          removeLine={removeLine}
+          setNote={setNote}
+          total={total}
+          submitting={submitting}
+          error={submitError}
+          onSubmit={submit}
+        />
+      </div>
     </section>
   );
 }

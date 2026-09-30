@@ -1,8 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { apiJson, apiJsonConditional } from "../api/client";
 import OrderCard from "./OrderCard";
+import PageHeader from "./PageHeader";
 
-const COLUMNS = ["placed", "preparing", "served", "paid"];
+// The pipeline, left to right. `empty` gives each column a useful
+// message instead of the single word "None" — a cook glancing at the
+// board should be able to tell "clear" from "not loaded".
+const COLUMNS = [
+  { key: "placed", label: "Placed", empty: "No new orders" },
+  { key: "preparing", label: "Preparing", empty: "Nothing cooking" },
+  { key: "served", label: "Served", empty: "Nothing to run" },
+  { key: "paid", label: "Paid", empty: "No bills closed" },
+];
+
+const clockTime = (ts) =>
+  new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 // Kitchen view: columns per status, cards moving between them as orders
 // advance. Polls GET /api/orders on a 3s interval — remembering to clear
@@ -23,6 +35,16 @@ export default function KitchenView() {
   const [advancingId, setAdvancingId] = useState(null);
   const [now, setNow] = useState(Date.now());
   const etagRef = useRef(null);
+  // When the board last synchronised, and whether that poll came back 304.
+  // Written on EVERY poll, including a 304 — that is the point: the
+  // indicator makes the conditional-request cycle visible, so the board can
+  // be seen holding still while the poll keeps succeeding.
+  //
+  // Deliberately an absolute clock time rather than a "3s ago" countdown. A
+  // relative label needs a 1s interval to tick, and that state update would
+  // re-render the whole board every second — quietly destroying the very
+  // "a 304 costs no re-render" property this view exists to demonstrate.
+  const [lastSync, setLastSync] = useState(null);
 
   useEffect(() => {
     const load = () =>
@@ -32,6 +54,7 @@ export default function KitchenView() {
             etagRef.current = result.etag;
             setOrders(result.data ?? []);
           }
+          setLastSync({ at: Date.now(), notModified: result.notModified });
           setPollError(null); // the poll itself succeeded — clear a stale banner
         })
         .catch((e) => setPollError(e.message))
@@ -71,17 +94,48 @@ export default function KitchenView() {
 
   return (
     <section>
-      <h2>Kitchen Display</h2>
+      <PageHeader
+        eyebrow="Kitchen"
+        title="Kitchen Display"
+        subtitle="Orders advance left to right. The board re-polls every 3 seconds and only redraws when something has actually changed."
+        aside={
+          <div className="kboard-status" title="Conditional GET — the last ETag is replayed as If-None-Match">
+            <span
+              className={`kboard-dot${pollError ? " stale" : ""}`}
+              aria-hidden="true"
+            />
+            {pollError ? (
+              <span>Reconnecting…</span>
+            ) : lastSync?.notModified ? (
+              // A 304 is the interesting case: the request succeeded and the
+              // server had nothing new, so the board was left untouched.
+              <span>Live · no changes (304) · {clockTime(lastSync.at)}</span>
+            ) : lastSync ? (
+              <span>Live · updated {clockTime(lastSync.at)}</span>
+            ) : (
+              <span>Live</span>
+            )}
+          </div>
+        }
+      />
+
+      {/* Recoverable poll failure: a banner, not a screen replacement. */}
       {pollError && (
-        <div className="error">
-          Board refresh failed: {pollError} — retrying every 3s.
+        <div className="banner banner-error" role="status">
+          Board refresh failed: {pollError} — retrying every 3s. The board below is
+          the last data received.
         </div>
       )}
-      {boardError && <div className="error">{boardError}</div>}
+      {boardError && (
+        <div className="banner banner-error" role="alert">
+          {boardError}
+        </div>
+      )}
+
       <div className="kboard">
-        {COLUMNS.map((status) => {
+        {COLUMNS.map(({ key, label, empty }) => {
           const column = orders
-            .filter((o) => o.status === status)
+            .filter((o) => o.status === key)
             .map((o) => (
               <OrderCard
                 key={o._id}
@@ -91,12 +145,16 @@ export default function KitchenView() {
               />
             ));
           return (
-            <div className="kcolumn" key={status}>
+            <div className="kcolumn" key={key} data-status={key}>
               <div className="kcolumn-header">
-                {status} ({column.length})
+                <span>{label}</span>
+                <span className="kcolumn-count">{column.length}</span>
               </div>
               {column.length === 0 ? (
-                <div className="kempty muted">None</div>
+                <div className="kempty">
+                  <span className="kempty-title">Clear</span>
+                  <span>{empty}</span>
+                </div>
               ) : (
                 column
               )}

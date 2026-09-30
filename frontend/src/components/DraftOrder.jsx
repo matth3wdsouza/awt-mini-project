@@ -15,15 +15,24 @@ export default function DraftOrder({
 }) {
   return (
     <form className="draft" onSubmit={onSubmit}>
-      <h3>Draft order</h3>
+      <div className="section-title">
+        <h3>Draft order</h3>
+        {lines.length > 0 && (
+          <span className="muted tabular">
+            {lines.length} {lines.length === 1 ? "line" : "lines"}
+          </span>
+        )}
+      </div>
+
       {lines.length === 0 && (
-        <p className="muted">Click items on the menu to add them.</p>
+        <p className="draft-empty">Nothing yet — tap items on the menu to add them.</p>
       )}
+
       {lines.map((line) => (
         <div className="draft-row" key={line.menuItem}>
           <div className="draft-line">
             <span className="draft-name">{line.name}</span>
-            <span className="muted">€{line.unitPrice.toFixed(2)}</span>
+            <span className="draft-price">€{line.unitPrice.toFixed(2)}</span>
           </div>
           <div className="draft-controls">
             <button
@@ -31,6 +40,7 @@ export default function DraftOrder({
               className="btn qty"
               onClick={() => setQty(line.menuItem, line.quantity - 1)}
               disabled={line.quantity <= 1}
+              aria-label={`Decrease ${line.name}`}
             >
               −
             </button>
@@ -39,6 +49,7 @@ export default function DraftOrder({
               type="button"
               className="btn qty"
               onClick={() => setQty(line.menuItem, line.quantity + 1)}
+              aria-label={`Increase ${line.name}`}
             >
               +
             </button>
@@ -53,24 +64,33 @@ export default function DraftOrder({
           <input
             className="note"
             type="text"
+            aria-label={`Note for ${line.name}`}
             placeholder="Note (optional)"
             value={line.notes}
             onChange={(e) => setNote(line.menuItem, e.target.value)}
           />
         </div>
       ))}
+
       <label className="table-field">
         Table number
         <input
           type="number"
           min="1"
+          inputMode="numeric"
           value={tableNumber}
           onChange={(e) => setTableNumber(e.target.value)}
         />
       </label>
-      {error && <div className="error">{error}</div>}
+
+      {error && (
+        <div className="error" role="alert">
+          {error}
+        </div>
+      )}
+
       <div className="draft-footer">
-        <span className="draft-total">Total: €{total.toFixed(2)}</span>
+        <span className="draft-total">€{total.toFixed(2)}</span>
         <button
           className="btn"
           type="submit"

@@ -149,9 +149,17 @@ export default function MenuPanel() {
       {loading ? (
         <div className="loading">Loading menu…</div>
       ) : error ? (
-        <div className="loading">Error: {error}</div>
+        // §11.3 — and not styled as .loading, which would put a spinner
+        // beside a failure and imply the work is still going.
+        <div className="state-error">
+          <span className="state-error-title">Could not load the menu</span>
+          <span className="state-error-detail">{error}</span>
+          <button className="btn" type="button" onClick={load}>
+            Try again
+          </button>
+        </div>
       ) : items.length === 0 ? (
-        <div className="muted">No menu items yet.</div>
+        <div className="state-empty">No menu items yet — add the first one below.</div>
       ) : (
         items.map((i) => (
           <MenuItemRow

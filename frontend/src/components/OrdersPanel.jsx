@@ -55,15 +55,36 @@ export default function OrdersPanel() {
     .filter((o) => (filter === "all" ? true : o.status === filter))
     .sort((a, b) => new Date(b.placedAt) - new Date(a.placedAt));
 
+  // §11.3: loading AND error, both resolving. This used to render the error
+  // as className="loading", which now that .loading carries a spinner would
+  // animate next to a failure. It also offered no way back, so the state
+  // offered its own retry button.
   if (loading) return <div className="loading">Loading orders…</div>;
-  if (error) return <div className="loading">Error: {error}</div>;
+
+  if (error) {
+    return (
+      <div className="mpanel">
+        <div className="state-error">
+          <span className="state-error-title">Could not load orders</span>
+          <span className="state-error-detail">{error}</span>
+          <button className="btn" type="button" onClick={load}>
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mpanel">
       <div className="mpanel-toolbar">
         <h3>Orders</h3>
         <div className="mpanel-actions">
+          <label className="sr-only" htmlFor="orders-filter">
+            Filter orders
+          </label>
           <select
+            id="orders-filter"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
           >
@@ -73,23 +94,31 @@ export default function OrdersPanel() {
               </option>
             ))}
           </select>
-          <button className="btn" onClick={load}>
+          <button className="btn btn-secondary" type="button" onClick={load}>
             Refresh
           </button>
         </div>
       </div>
 
-      {actionError && <div className="error">{actionError}</div>}
+      {actionError && (
+        <div className="error" role="alert">
+          {actionError}
+        </div>
+      )}
 
       {visible.length === 0 ? (
-        <div className="muted">No orders.</div>
+        <div className="state-empty">
+          {filter === "all" ? "No orders yet." : `No ${filter} orders right now.`}
+        </div>
       ) : (
         visible.map((o) => (
           <div className="mrow" key={o._id}>
             <div className="mrow-main">
               <strong>Table {o.tableNumber}</strong>
               <span className="muted">by {o.createdByEmail ?? o.createdBy}</span>
-              <span className="muted">{o.items?.length ?? 0} items</span>
+              <span className="muted">
+                {o.items?.length ?? 0} {o.items?.length === 1 ? "item" : "items"}
+              </span>
             </div>
             <div className="mrow-total">€{o.total.toFixed(2)}</div>
             <span className={`status-chip status-${o.status}`}>{o.status}</span>

@@ -25,22 +25,25 @@ export default function OrderCard({ order, onAdvance, pending }) {
   const actionLabel = order.status === "placed" ? "Start preparing" : "Mark served";
 
   return (
-    <div className={`kcard ${wait.cls}`}>
+    <article className={`kcard ${wait.cls}`}>
       <div className="kcard-header">
-        <strong>Table {order.tableNumber}</strong>
+        <strong className="kcard-table">Table {order.tableNumber}</strong>
         <span className={`kchip ${wait.cls}`}>{wait.label}</span>
       </div>
       <div className="kcard-items">
         {(order.items ?? []).map((it) => (
           <div className="kitem" key={it._id}>
-            <span className="kitem-qty">{it.quantity}×</span> {it.nameSnapshot}
-            {it.notes && <span className="kitem-note"> — {it.notes}</span>}
+            <span className="kitem-qty">{it.quantity}×</span>{" "}
+            <span>
+              {it.nameSnapshot}
+              {it.notes && <span className="kitem-note"> — {it.notes}</span>}
+            </span>
           </div>
         ))}
       </div>
-      <div className="kcard-meta muted">
-        €{order.total.toFixed(2)}
-        {order.createdByEmail && <> · by {order.createdByEmail}</>}
+      <div className="kcard-meta">
+        <span>€{order.total.toFixed(2)}</span>
+        {order.createdByEmail && <span>by {order.createdByEmail}</span>}
       </div>
       {next && (
         <button
@@ -51,6 +54,6 @@ export default function OrderCard({ order, onAdvance, pending }) {
           {pending ? "Updating…" : actionLabel}
         </button>
       )}
-    </div>
+    </article>
   );
 }
