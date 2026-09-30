@@ -102,6 +102,13 @@ orderSchema.virtual("total").get(function () {
 // Ensure the total virtual is serialised to JSON.
 orderSchema.set("toJSON", { virtuals: true });
 
+// Indexes (brief §11 CO4). Each serves the hot query named in DESIGN.md §1.
+// Tests use mongodb-memory-server, which builds these automatically via
+// Mongoose autoIndex.
+orderSchema.index({ status: 1, placedAt: 1 }); // kitchen board: filter by status, sort by age
+orderSchema.index({ createdBy: 1 }); // ownership middleware: cross-waiter write guard
+orderSchema.index({ tableNumber: 1 }); // the natural table key
+
 export type Order = InferSchemaType<typeof orderSchema>;
 export type OrderItem = InferSchemaType<typeof orderItemSchema>;
 

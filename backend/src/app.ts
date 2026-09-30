@@ -11,6 +11,11 @@ import orderRoutes from "./routes/order.routes";
 
 const app = express();
 
+// The conditional-GET middleware (middleware/conditional.ts) owns freshness
+// for the kitchen board explicitly. Disable Express's default body-hash
+// etag so it can't clobber the intentional one (Design §1).
+app.set("etag", false);
+
 // ─── Global middleware ───────────────────────────────────
 app.use(cors({ origin: process.env.FRONTEND_URL, credentials: true }));
 app.use(express.json());

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { authenticate } from "../middleware/authenticate";
 import { authorize } from "../middleware/authorize";
 import { ownership } from "../middleware/ownership";
+import { conditionalBoard } from "../middleware/conditional";
 import {
   validate,
   forbidExtraKeys,
@@ -42,7 +43,7 @@ router.post(
 
 // Kitchen board feed — open to every authenticated role. Reads have no
 // ownership scoping by design (DESIGN.md / SECURITY.md IDOR decision).
-router.get("/", authenticate, ctrl.list);
+router.get("/", authenticate, conditionalBoard, ctrl.list);
 router.get("/:id", authenticate, ctrl.getById);
 
 // Line-item writes: scoped to the creating waiter while `placed` (ownership

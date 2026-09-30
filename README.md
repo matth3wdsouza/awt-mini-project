@@ -8,7 +8,8 @@ Waiters place orders from a menu; the kitchen advances them through preparation 
 
 ```
 .
-├── shared/types.ts    # API contract imported by both halves
+├── shared/types.ts    # API contract — imported by backend (TS compile) and
+│                      #   by frontend/src/api/client.js (JSDoc, typechecked)
 ├── backend/           # Express API (TypeScript)
 ├── frontend/          # React app (Vite)
 ├── docker-compose.yml # MongoDB + mongo-express for local dev
