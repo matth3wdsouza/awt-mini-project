@@ -14,6 +14,37 @@ Target models (from brief §2):
 
 `total` is a **virtual**, never stored.
 
+```
+                          ┌─────────────────────────────┐
+                          │           Order            │
+                          │ ─────────────────────────── │
+        User ──createdBy──►│ _id (ObjectId, auto)       │
+        (ref)              │ tableNumber    (indexed)   │
+                           │ status: placed → preparing │
+                           │        → served → paid     │
+                           │ placedAt                   │
+                           │ statusHistory[]: {status,  │
+                           │   at, by}                  │
+                           │ ─────────────────────────── │
+                           │ items[] (EMBEDDED)         │
+   MenuItem ──menuItem────►│   [ OrderItem ... ]        │
+   (ref, shared            │   ┌──────────────────────┐ │
+   source of truth)        │   │ OrderItem            │ │
+                           │   │ _id (line target)    │ │
+                           │   │ menuItem   → ref     │ │
+                           │   │ nameSnapshot (copy)  │ │
+                           │   │ unitPrice   (copy)   │ │
+                           │   │ quantity             │ │
+                           │   │ notes?               │ │
+                           │   └──────────────────────┘ │
+                           └─────────────────────────────┘
+```
+
+Two relations to the `MenuItem` collection, by design: the **embedded**
+`OrderItem` carries `menuItem` (the ref, for joins back to the live menu) plus
+`nameSnapshot`/`unitPrice` (the frozen copy). One entry in the menu collection
+feeds many orders; one order owns its lines outright (see next sub-section).
+
 ### Embed vs reference — justification
 
 The brief mandates both referencing and embedding (requirement #3 / CO4). The

@@ -9,7 +9,7 @@
 // NEVER silently dropped.
 
 import mongoose from "mongoose";
-import { OrderModel } from "../models/order.model";
+import { OrderModel, type Order } from "../models/order.model";
 import { MenuItemModel } from "../models/menuItem.model";
 import type { Role, OrderStatus } from "../../../shared/types";
 import type {
@@ -37,6 +37,15 @@ export interface Performer {
   userId: string;
   role: Role;
 }
+
+// A hydrated order document as returned by the model — plus the timestamps
+// fields that InferSchemaType does not add for `timestamps: true` and the
+// `total` virtual (defined on the schema, not the inferred type).
+type OrderDoc = mongoose.HydratedDocument<Order> & {
+  createdAt?: Date;
+  updatedAt?: Date;
+  total?: number;
+};
 
 // A helper to expand the embedded OrderItem for response serialization.
 const toItemResponse = (item: {
@@ -436,20 +445,20 @@ export async function asyncReport(): Promise<{ orders: ReportRow[]; grandTotal: 
 // Internal helpers
 // ————————————————————————————————————————————————————————————
 
-async function requireOrder(id: string) {
+async function requireOrder(id: string): Promise<OrderDoc> {
   if (!mongoose.Types.ObjectId.isValid(id)) {
     throw new NotFoundError("Order");
   }
   const order = await OrderModel.findById(id);
   if (!order) throw new NotFoundError("Order");
-  return order;
+  return order as OrderDoc;
 }
 
 // Own-scope rule: a waiter may only modify items on an order they created,
 // and only while the order is still `placed`. Managers may always modify
 // items. Kitchen never modifies items (the route guards protect that, but
 // this is defence in depth).
-function canWaiterEdit(order: any, performer: Performer, action: string) {
+function canWaiterEdit(order: OrderDoc, performer: Performer, action: string) {
   if (performer.role === "manager") return true;
   if (performer.role === "kitchen") return false;
   // waiter
@@ -482,7 +491,7 @@ function statusAllowedFor(role: Role): OrderStatus[] {
 // expanding the embedded subdocuments and the virtual `total`. createdBy is
 // sometimes populated (reads — the kitchen board names the waiter) and
 // sometimes a bare ObjectId (writes), so handle both.
-function responseOrder(order: any) {
+function responseOrder(order: OrderDoc) {
   const createdBy: unknown = order.createdBy;
   const populated =
     typeof createdBy === "object" &&
@@ -497,7 +506,7 @@ function responseOrder(order: any) {
     status: order.status,
     items: (order.items ?? []).map(toItemResponse),
     placedAt: order.placedAt.toISOString(),
-    statusHistory: (order.statusHistory ?? []).map((h: any) => ({
+    statusHistory: (order.statusHistory ?? []).map((h) => ({
       status: h.status,
       at: h.at.toISOString(),
       by: h.by,

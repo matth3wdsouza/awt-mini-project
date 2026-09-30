@@ -23,6 +23,14 @@ export const errorHandler = (
     return;
   }
 
+  // Body-parser errors — express.json() throws a SyntaxError with status 400
+  // for malformed JSON payloads. Map it explicitly so malformed bodies return
+  // a client error (400) instead of falling through to the generic 500.
+  if (err instanceof SyntaxError && (err as { status?: number }).status === 400) {
+    res.status(400).json({ success: false, error: "Invalid JSON in request body", code: "BAD_REQUEST" });
+    return;
+  }
+
   console.error("Unhandled error:", err);
   res.status(500).json({ success: false, error: "Internal server error" });
 };

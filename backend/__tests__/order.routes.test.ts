@@ -282,3 +282,19 @@ describe("Order Routes", () => {
     expect(changed.body.data).toHaveLength(1);
   });
 });
+
+// Brief §8 #2 demands a complete 4xx surface: malformed JSON must be a client
+// error (400), not a server error (500). express.json() throws a SyntaxError
+// with status 400, and errorHandler maps it explicitly.
+describe("Error surface (malformed input)", () => {
+  it("returns 400 BAD_REQUEST for a malformed JSON body", async () => {
+    const res = await request(app)
+      .post("/api/orders")
+      .set("Content-Type", "application/json")
+      .send('{"tableNumber": 1, items: []');
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+    expect(res.body.code).toBe("BAD_REQUEST");
+    expect(res.body.error).toBeTruthy();
+  });
+});
