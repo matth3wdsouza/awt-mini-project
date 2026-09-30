@@ -1,21 +1,50 @@
 # MODULES.md
 
 Maps each of the nine course modules to the specific file and line where its
-lesson is used. Completed at the end of the project.
+lesson is used, and points at the evidence that proves it.
 
 | Module | Lesson | File:line | Status |
 |---|---|---|---|
-| 1 | Event loop / non-blocking | `order.service.endOfDayReport` | TODO |
-| 2 | HTTP semantics / headers | middleware + controllers | scaffolded |
-| 3 | Mongoose models, embed vs ref | `models/*.model.ts` | TODO |
-| 4 | MVC layering | folder structure | scaffolded |
-| 5 | TypeScript + shared contract | `shared/types.ts` | scaffolded |
-| 6 | React composed components | `frontend/src/components/*` | scaffolded |
-| 7 | Keyed lists, hand-written CSS | `WaiterView`/`KitchenView`, `App.css` | scaffolded |
-| 8 | Controlled forms | `Login`/`Register` | scaffolded |
-| 9 | Two programs, CORS, data layer | `api/client.js`, `vite.config.js` | scaffolded |
+| 1 | Event loop / non-blocking | `services/order.service.ts:394-431` — `syncReport` (JS loop, blocks) vs `asyncReport` (aggregation, yields); controller toggle `controllers/order.controller.ts:104-113` | done — proven by `scripts/stall.ts` (see Notes) |
+| 2 | HTTP semantics / headers | `middleware/requestLogger.ts` (X-Request-Id, status/duration logging), `middleware/errorHandler.ts` (single error shape), status codes 200/201/204/401/403/404/409/422/429 across `controllers/*`, `auth.routes.ts` (rate limit), 304/ETag on `GET /api/orders` (test: `__tests__/order.routes.test.ts` "conditional polling") | done |
+| 3 | Mongoose models, embed vs ref | `models/order.model.ts` (embedded `orderItemSchema`, virtual `total` at 96-100, `statusHistory` audit), `models/menuItem.model.ts` (referenced), price snapshotting at `services/order.service.ts:59-112, 179-185` | done |
+| 4 | MVC layering | `routes/` (HTTP shape + guards only) → `controllers/` (destructure body, build `Performer`, no logic) → `services/` (all business rules) → `models/`; see `app.ts:26-28` | done |
+| 5 | TypeScript + shared contract | `shared/types.ts` — `AppError` hierarchy (125-159), `CreateOrderBody`/`UpdateOrderItemBody`, `Role`/`OrderStatus`; imported by both `backend/src` and `frontend/src/api/client.js` (JSDoc-typed fetch) | done |
+| 6 | React composed components | `frontend/src/components/` — `WaiterView` + `MenuGrid` + `DraftOrder` (props down, events up), `KitchenView` + `OrderCard`, `ManagerView` + `OrdersPanel` + `MenuPanel` + `MenuItemRow`; wiring in `App.jsx` | done |
+| 7 | Keyed lists, hand-written CSS | `key={item._id}` in `MenuGrid`/`OrderCard`/`OrdersPanel`/`MenuItemRow`; hand-written responsive CSS in `App.css` (breakpoint at 768px), no framework | done |
+| 8 | Controlled forms | `AuthContext.jsx`, `Login.jsx`, `Register.jsx` (controlled inputs, validation, busy state); `DraftOrder.jsx` (quantity/notes/table number) | done |
+| 9 | Two programs, CORS, data layer | `frontend/src/api/client.js` (token attach → 401 → refresh-once → retry → logout; `apiJsonConditional` for ETag/304), `vite.config.js` proxy `/api → :5000`, CORS origin in `app.ts:15` | done |
 
 ## Notes
 
-- **bcryptjs in place of native `bcrypt`** (`auth.service.ts:1`, `user.model.ts:2`): the brief's baseline lists `bcrypt`, but `bcryptjs` is the pure-JS build of the same algorithm with identical cost-factor semantics (cost 12 is enforced in `user.model.ts:45`). Chosen because it ships its own TypeScript types, removing the need for a separate `@types/bcrypt` dependency. No security-relevant difference.
-- **Rate limiting in tests**: `/api/auth/login` uses 5/15min in production (`auth.routes.ts`); under `NODE_ENV=test` the limit is relaxed to 1000 so the shared-loopback suite isn't throttled. The 429 behaviour itself is proven by a dedicated limiter test and must be re-proven against the live server with a `curl` transcript for §7/§11.2 evidence.
+- **Benchmark — subdocument update strategies** (`scripts/bench.ts`, run with
+  `npm run bench`): on an idle local DB over 100 iterations,
+  (a) `updateItemHydrate` (load-edit-save) averages **1.32 ms** vs
+  (b) `updateItem` (`$` positional) **2.26 ms** — the extra ~0.9 ms buys the
+  post-update re-read. The deciding number is the concurrency race: two
+  writers editing different lines of one order — (a)'s second whole-document
+  `save()` is rejected by Mongoose's versionKey (`VersionError`, the edit is
+  dropped, not merged); (b) applies both edits atomically. The routes ship
+  only with (b). Full numbers and reasoning in `DESIGN.md` §1.
+- **Event-loop evidence** (`scripts/stall.ts`, run with `npm run stall`):
+  with 30,000 orders (8 items each), the sync JS loop blocks the event loop
+  for ~110 ms of its 2.56 s total, and concurrent `GET /health` probes spike
+  p95 1.7 → 23.8 ms (max 2.5 → 24.8 ms) while the report runs; the
+  aggregation version never blocks (probes stay at baseline, 1.5 ms p95) and
+  finishes in ~146 ms. Live numbers also come straight off
+  `GET /api/orders/report?mode=sync|async` (response `durationMs`).
+- **bcryptjs in place of native `bcrypt`** (`auth.service.ts:1`,
+  `user.model.ts:2`): the brief's baseline lists `bcrypt`, but `bcryptjs` is
+  the pure-JS build of the same algorithm with identical cost-factor semantics
+  (cost 12 is enforced in `user.model.ts:45`). Chosen because it ships its own
+  TypeScript types, removing the need for a separate `@types/bcrypt`
+  dependency. No security-relevant difference.
+- **Rate limiting**: `/api/auth/login` limits 5/15min in production
+  (`auth.routes.ts`); under `NODE_ENV=test` it is relaxed to 1000 so the
+  shared-loopback suite isn't throttled. The 429 behaviour is proven three
+  ways: a dedicated limiter test, and live transcripts in `SECURITY.md` §4
+  (wrong-password attempts return 401, 401, then 429) and this session's
+  first smoke test over real HTTP.
+- **Strict body shape**: `forbidExtraKeys()` (`middleware/validate.ts`)
+  rejects unknown body fields on every order write route with 403 — see
+  `DESIGN.md` §2 and `SECURITY.md` §3.
