@@ -81,6 +81,16 @@ Seeded accounts — one per role (also printed by the script):
 Self-registration via `/api/auth/register` is waiter-only; kitchen and
 manager accounts are created exclusively by this script.
 
+## Screenshots
+
+| Role / View | Screenshot |
+|---|---|
+| **Waiter** — Place Order (menu grouped by category + draft panel) | ![Waiter](screenshots/waiter.png) |
+| **Kitchen** — Live board (4 columns, colour-coded wait times, 304 indicator) | ![Kitchen](screenshots/kitchen.png) |
+| **Manager** — Dashboard (stat tiles, menu management) | ![Manager](screenshots/manager.png) |
+| **Login** — Seeded accounts displayed (one per role) | ![Login](screenshots/login.png) |
+| **Dark mode** — Manager dashboard with theme toggle active | ![Dark mode](screenshots/dark.png) |
+
 ## Endpoint table
 
 | Method | Path | Notes | Status |
