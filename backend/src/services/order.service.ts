@@ -193,9 +193,11 @@ export async function addItem(
 //
 //  (a) updateItemHydrate() — "load, edit, save": fetch the whole order,
 //      mutate the target line via doc.items.id(itemId), then order.save().
-//      Mongoose writes the ENTIRE document back. If two waiters edit
-//      DIFFERENT lines of the same order at the same moment, whichever
-//      save() lands last overwrites the other's change (lost update).
+//      Mongoose writes the ENTIRE document back. Under concurrent edits of
+//      the same order the second save() hits the versionKey (__v) guard and
+//      raises VersionError — the second waiter's change is REJECTED, not
+//      merged (proven by scripts/bench.ts). No silent clobber, but no merge:
+//      the loser must re-read and retry, or their edit silently never lands.
 //
 //  (b) updateItem() — "atomic positional": a single updateOne with the `$`
 //      positional operator touches ONLY the edited line's fields. No

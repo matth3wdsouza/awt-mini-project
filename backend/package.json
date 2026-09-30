@@ -7,6 +7,8 @@
     "build": "tsc",
     "start": "node dist/backend/src/server.js",
     "seed": "ts-node seed.ts",
+    "bench": "ts-node scripts/bench.ts",
+    "stall": "ts-node scripts/stall.ts",
     "test": "jest --forceExit --detectOpenHandles",
     "test:watch": "jest --watch --forceExit --detectOpenHandles"
   },
