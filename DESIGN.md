@@ -111,7 +111,7 @@ is exactly the brief's "a paid order's total must not move".
 
 Shipped behaviour: `create()` and `addItem()` copy `nameSnapshot` + `unitPrice`
 from the menu into the embedded line **at insert time** (`order.service.ts`
-lines 105-112 and 179-185). After that the line is its own record; menu edits
+lines 125-131 and 199-205). After that the line is its own record; menu edits
 (`menu.service.ts`) cannot reach it. Two supporting rules:
 
 - `menuItem` / `nameSnapshot` are client-immutable on every write route (the
@@ -119,18 +119,18 @@ lines 105-112 and 179-185). After that the line is its own record; menu edits
 - `unitPrice` is editable by managers only (the brief's discount grant), and
   only through the line-edit whitelist — see "Manager discount override" in §2.
 
-`total` is a **virtual** (`order.model.ts:96-100`), recomputed from the snapshot
+`total` is a **virtual** (`order.model.ts:116-120`), recomputed from the snapshot
 prices, so it is always consistent with what the order actually shows.
 
 ### Subdocument update strategies
 
 Two implementations of the same "edit one line" write, both behind the shared
-per-role whitelist `validateItemUpdate` (`order.service.ts:224-250`):
+per-role whitelist `validateItemUpdate` (`order.service.ts:246-272`):
 
 - (a) `updateItemHydrate` — load the order, `doc.items.id(itemId)`, mutate,
   `save()`. Mongoose writes the **whole document** back.
 - (b) `updateItem` — **the live path**: one `updateOne` with the `$` positional
-  operator (`order.service.ts:302-305`), touching only the edited line's fields.
+  operator (`order.service.ts:346-349`), touching only the edited line's fields.
 
 Benchmark (idle local DB, 100 iterations each on the same order/line,
 `npm run bench`):
@@ -157,7 +157,7 @@ of the same order* at the same moment:
 - (b) each `updateOne` pinpoints its own array element (`items.$`); both edits
   land in any interleaving. There is no read-modify-write to race.
 
-Rule shipped: **only (b) is wired into the routes** (`order.routes.ts:59-67`).
+Rule shipped: **only (b) is wired into the routes** (`order.routes.ts:60-68`).
 (a) exists as the required benchmark twin — and as the demonstration of why
 the positional operator is the correct tool under concurrency.
 
@@ -207,7 +207,7 @@ each at the layer that owns it:
    gets `403 FORBIDDEN` and the transition is **not** applied (live proof in
    SECURITY.md §3).
 2. **Service field whitelist** — `validateItemUpdate()` (`order.service.ts`
-   lines 224-250) enforces the *per-role* rules: `unitPrice` is manager-only;
+   lines 246-272) enforces the *per-role* rules: `unitPrice` is manager-only;
    `menuItem`/`nameSnapshot` are never client-settable. Outside the body
    shape, a waiter's item writes are additionally scoped to their own order
    while `placed` (ownership middleware + service check).
@@ -235,7 +235,7 @@ the §3 surface and the brief don't silently disagree:
 ### Manager discount override (shipped decision)
 
 `unitPrice` is granted to **managers only, at any order status**
-(`order.service.ts:237-239`, 450-451). This is the deliberate supervisor
+(`order.service.ts:259-266`). This is the deliberate supervisor
 override the brief's own permission matrix permits ("manager — Everything,
 including `paid`, discounts"): a manager may re-price a line to correct a
 bill even after the order reached `served`/`paid`. It does **not** weaken
@@ -249,8 +249,8 @@ Because §5's hard part demands "a paid order's total must not move", the
 override is not silent: **every unitPrice change is recorded on the line
 itself** in `priceOverrides: [{ at, by, from, to }]` (`order.model.ts`), and
 the record is written in the *same* operation as the change — strategy (a)
-hydrates and pushes (`order.service.ts:283-292`), strategy (b) `$push`-es
-inside the single atomic `updateOne` (`order.service.ts:307-324`). A disputed
+hydrates and pushes (`order.service.ts:294-304`), strategy (b) `$push`-es
+inside the single atomic `updateOne` (`order.service.ts:333-349`). A disputed
 bill therefore shows exactly who re-priced a line, from what, to what, and
 when — the audit gap the reviewer flagged is closed. The same audit principle
 applies to `statusHistory[].by`: it stores the performer's **email
@@ -287,7 +287,7 @@ Shipped: **access token in memory + refresh token in an httpOnly,
 
 ## 3. Event-loop / async decision
 
-The end-of-day summary is implemented two ways (`order.service.ts:394-431`),
+The end-of-day summary is implemented two ways (`order.service.ts:438-475`),
 selected by the controller's `?mode=sync|async` toggle:
 
 - (a) `syncReport` — one `find({})`, then a plain **synchronous JS loop** over
@@ -323,7 +323,9 @@ retained specifically to make the Module 1 lesson measurable inside this app
 
 ## 4. Auth design
 
-Access token: short-lived JWT carrying `{ sub, role }`, `expiresIn: 15m`.
+Access token: short-lived JWT carrying `{ sub, role, email }`, `expiresIn: 15m`.
+The `email` claim is the audit name snapshotted into `statusHistory[].by` and
+`priceOverrides[].by`, so the actor is named on the order document itself.
 Refresh token: long-lived (`7d`) httpOnly cookie, **rotated on every use**
 (§10.3): each `/refresh` bumps `refreshTokenVersion`, so the presented token
 is immediately stale and a new one carrying the incremented version is issued.

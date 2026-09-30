@@ -133,7 +133,7 @@ curl -X PATCH http://localhost:5000/api/orders/<id>/status \
 
 ## 4. Rate Limiting
 
-**Configuration:** 5 attempts per 15 minutes per IP on `POST /api/auth/login` (auth.routes.ts:17-23).
+**Configuration:** 5 attempts per 15 minutes per IP on `POST /api/auth/login` (auth.routes.ts:8-17).
 
 ```ts
 const loginLimiter = rateLimit({
@@ -169,9 +169,16 @@ done
 429
 ```
 
-The limiter counts every login request (successes and failures) within the
-15-minute window, so the first two wrong passwords were still allowed before
-the 5-request cap turned on `429 Too many login attempts`.
+**Reading this transcript correctly:** the limiter counts every login request
+(successes and failures) within the 15-minute window, and it had already seen
+**3 requests from this same loopback IP** earlier in the session (the login and
+the `curl` calls that preceded it). So the cap was reached on the 3rd request
+of *this* loop, which is why two 401s appear before the 429s. From a fresh IP
+the first 5 attempts are served and the **6th** returns 429 — which is exactly
+what the "returns 429 after the 5th login attempt in the window" test asserts
+(`__tests__/auth.test.ts`), where 6 requests are issued against a dedicated
+app with a clean limiter. Nothing here weakens the threshold: it is 5 per 15
+minutes per IP, and the 429 is the documented response.
 
 ---
 
