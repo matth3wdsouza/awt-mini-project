@@ -1,0 +1,266 @@
+/* ─────────────────────────────────────────────────────────────
+   Design tokens — the single source of truth for the UI.
+
+   BRIEF §9.2: "No UI component library — the CSS is yours", and
+   §8 requirement 7 asks for hand-written grid/flexbox CSS with no UI
+   framework doing the work. So this file is hand-authored and nothing
+   here comes from a package: no Tailwind, no component kit, no icon
+   font, no external stylesheet. Every value below is ours.
+
+   The split matters: RAW ramps are the fixed palettes (warm neutrals,
+   the brand green, the status hues), while SEMANTIC tokens are the
+   names components actually consume (--surface, --text, --accent).
+   Dark mode then only has to redefine the ~25 semantic names below and
+   every component follows — no component needs a dark-mode branch,
+   and no hardcoded hex is allowed to leak in (a hex in a component
+   would be a light-mode-only bug).
+   ───────────────────────────────────────────────────────────── */
+
+:root {
+  color-scheme: light;
+
+  /* ── Spacing: 4px base scale ────────────────────────────
+     Replaces the ad-hoc 0.25/0.5/0.75/1rem values that were
+     sprinkled through the components. */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+  --s-8: 4rem;
+
+  /* ── Type: 1.200 minor third ─────────────────────────────
+     Explicit line-heights too — the previous stylesheet set none,
+     so every line box was the browser default. */
+  --t-xs: 0.75rem;
+  --t-sm: 0.875rem;
+  --t-base: 1rem;
+  --t-md: 1.125rem;
+  --t-lg: 1.375rem;
+  --t-xl: 1.75rem;
+  --t-2xl: 2.25rem;
+  --t-3xl: 2.75rem;
+
+  --lh-tight: 1.2;
+  --lh-snug: 1.35;
+  --lh-normal: 1.55;
+
+  --fw-normal: 400;
+  --fw-medium: 500;
+  --fw-semi: 600;
+  --fw-bold: 700;
+
+  /* ── Radius ─────────────────────────────────────────── */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 20px;
+  --r-pill: 999px;
+
+  /* ── Motion ───────────────────────────────────────────
+     Kept short: this is a service tool, not a showcase. */
+  --ease: cubic-bezier(0.2, 0, 0.2, 1);
+  --dur-fast: 120ms;
+  --dur-med: 200ms;
+
+  /* ── Layout ─────────────────────────────────────────── */
+  --page-max: 1240px;
+  --page-narrow: 460px;
+  --tap: 44px; /* min comfortable touch target, kitchen + tablet */
+}
+
+/* ── Raw ramps (fixed; not theme-dependent) ────────────────
+   NOTE: these must live inside a rule. A custom property declared
+   at the top level of a stylesheet is invalid and silently
+   ignored, which would leave every var() below unresolved. */
+
+/* Warm neutrals — a restaurant is a warm room, and the old cold
+   greys (#f5f6f7/#e1e4e8) read as generic admin tooling. */
+:root {
+  --warm-0: #ffffff;
+  --warm-25: #fcfbfa;
+  --warm-50: #f7f5f2;
+  --warm-100: #f0ede8;
+  --warm-200: #e4dfd7;
+  --warm-300: #d2ccc1;
+  --warm-400: #a7a096;
+  --warm-500: #79736a;
+  --warm-600: #55504a;
+  --warm-700: #3b3833;
+  --warm-800: #282622;
+  --warm-900: #1a1917;
+
+  /* Brand green — the existing #2f6f4f is the anchor, now with a
+     full scale around it so hover/active/soft states can be derived
+     instead of hardcoded. */
+  --green-50: #eaf4ee;
+  --green-100: #d2e8da;
+  --green-200: #a5d1b6;
+  --green-300: #74b38c;
+  --green-400: #4a9270;
+  --green-500: #2f6f4f; /* the original accent, unchanged */
+  --green-600: #265a40;
+  --green-700: #1e4532;
+  --green-800: #163024;
+
+  /* Status hues for the order pipeline. Deliberately a PROGRESSION
+     (cool → warm → resolved → retired) so the four kitchen columns
+     read left-to-right as stages rather than four unrelated colours. */
+  --blue-100: #e3edf7;
+  --blue-500: #2f6296;
+  --blue-700: #1f4568;
+  --amber-100: #fdf2dd;
+  --amber-500: #a86a00;
+  --amber-700: #7a4e00;
+  --violet-100: #eeebf6;
+  --violet-500: #5f4f8a;
+  --violet-700: #463a68;
+  --red-100: #fce9ec;
+  --red-500: #c02a3c;
+  --red-700: #8f1d2b;
+  --green-ok-100: #e6f4ec;
+  --green-ok-700: #17632e;
+}
+
+/* ── Semantic tokens: LIGHT ──────────────────────────────── */
+:root {
+  --bg: var(--warm-50);
+--surface: var(--warm-0);
+--surface-2: var(--warm-100);
+--surface-sunken: var(--warm-100);
+--surface-hover: var(--warm-50);
+--border: var(--warm-200);
+--border-strong: var(--warm-300);
+
+--text: var(--warm-800);
+--text-muted: var(--warm-500);
+--text-faint: var(--warm-400);
+--text-on-accent: #ffffff;
+
+--accent: var(--green-500);
+--accent-hover: var(--green-600);
+--accent-active: var(--green-700);
+--accent-soft: var(--green-50);
+--accent-border: var(--green-200);
+--accent-text: var(--green-700); /* accent-coloured TEXT on light bg */
+
+--danger: var(--red-500);
+--danger-text: var(--red-700);
+--danger-soft: var(--red-100);
+--warn: var(--amber-500);
+--warn-text: var(--amber-700);
+--warn-soft: var(--amber-100);
+--ok: var(--green-ok-700);
+--ok-soft: var(--green-ok-100);
+--info: var(--blue-500);
+--info-text: var(--blue-700);
+--info-soft: var(--blue-100);
+
+/* Kitchen wait-time scale — a separate axis from order status.
+   Fresh → warning → overdue. */
+--wait-fresh-bg: var(--green-ok-100);
+--wait-fresh-edge: var(--green-500);
+--wait-fresh-text: var(--green-ok-700);
+--wait-warn-bg: var(--amber-100);
+--wait-warn-edge: var(--amber-500);
+--wait-warn-text: var(--amber-700);
+--wait-late-bg: var(--red-100);
+--wait-late-edge: var(--red-500);
+--wait-late-text: var(--red-700);
+
+/* Order-status scale for the four board columns. */
+--st-placed: var(--blue-500);
+--st-placed-soft: var(--blue-100);
+--st-preparing: var(--amber-500);
+--st-preparing-soft: var(--amber-100);
+--st-served: var(--green-500);
+--st-served-soft: var(--green-100);
+--st-paid: var(--violet-500);
+--st-paid-soft: var(--violet-100);
+
+/* Elevation — layered rather than one flat shadow, so stacked
+   surfaces read as depth instead of a grey outline. */
+--e-1: 0 1px 2px rgba(24, 22, 18, 0.05), 0 1px 3px rgba(24, 22, 18, 0.07);
+--e-2: 0 2px 4px rgba(24, 22, 18, 0.05), 0 6px 12px rgba(24, 22, 18, 0.08);
+--e-3: 0 8px 20px rgba(24, 22, 18, 0.1), 0 2px 6px rgba(24, 22, 18, 0.06);
+--ring: 0 0 0 3px rgba(47, 111, 79, 0.28);
+
+/* Focus ring — the old stylesheet had no :focus style at all,
+   so keyboard focus was effectively invisible. */
+--ring-danger: 0 0 0 3px rgba(192, 42, 60, 0.25);
+--ring-warn: 0 0 0 3px rgba(168, 106, 0, 0.25);
+--ring-info: 0 0 0 3px rgba(47, 98, 150, 0.25);
+}
+
+/* Dark theme: only the semantic names are redefined, so no
+   component needs to know this block exists. */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #16150f;
+  --surface: #201f18;
+  --surface-2: #2a2820;
+  --surface-sunken: #131209;
+  --surface-hover: #2a2820;
+  --border: #35332a;
+  --border-strong: #4a473c;
+
+  --text: #f0ece1;
+  --text-muted: #a8a294;
+  --text-faint: #837d70;
+  --text-on-accent: #0e1c16;
+
+  /* Lighter, less saturated accents: the light-mode greens would
+     vibrate against a dark surface. */
+  --accent: var(--green-300);
+  --accent-hover: var(--green-200);
+  --accent-active: var(--green-100);
+  --accent-soft: #1d2b23;
+  --accent-border: #2f4a3b;
+  --accent-text: var(--green-300);
+
+  --danger: #e8737f;
+  --danger-text: #f4a3ab;
+  --danger-soft: #2e1a1d;
+  --warn: #d9a441;
+  --warn-text: #e8c07a;
+  --warn-soft: #2c2314;
+  --ok: #6cc98a;
+  --ok-soft: #1a2a1f;
+  --info: #79aede;
+  --info-text: #a3c6e8;
+  --info-soft: #16222e;
+
+  --wait-fresh-bg: #1a2a1f;
+  --wait-fresh-edge: #4a9270;
+  --wait-fresh-text: #8fd3a6;
+  --wait-warn-bg: #2c2314;
+  --wait-warn-edge: #d9a441;
+  --wait-warn-text: #e8c07a;
+  --wait-late-bg: #2e1a1d;
+  --wait-late-edge: #e8737f;
+  --wait-late-text: #f4a3ab;
+
+  --st-placed: #79aede;
+  --st-placed-soft: #16222e;
+  --st-preparing: #d9a441;
+  --st-preparing-soft: #2c2314;
+  --st-served: #6cc98a;
+  --st-served-soft: #1a2a1f;
+  --st-paid: #a394cf;
+  --st-paid-soft: #221f2c;
+
+  /* Dark surfaces need a tighter, darker shadow — a light-mode
+     shadow on a dark background is nearly invisible, and a
+     stronger one turns to mud. Depth comes mostly from the
+     surface/border contrast instead. */
+  --e-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --e-2: 0 2px 6px rgba(0, 0, 0, 0.45);
+  --e-3: 0 8px 20px rgba(0, 0, 0, 0.5);
+  --ring: 0 0 0 3px rgba(116, 179, 140, 0.32);
+  --ring-danger: 0 0 0 3px rgba(232, 115, 127, 0.3);
+  --ring-warn: 0 0 0 3px rgba(217, 164, 65, 0.3);
+  --ring-info: 0 0 0 3px rgba(121, 174, 222, 0.3);
+}
