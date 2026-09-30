@@ -203,6 +203,38 @@ describe("Auth — the six required tests", () => {
     expect(res.status).toBe(401);
   });
 
+  // 14. §10.2 — POST /logout returns 204 and invalidates the refresh token
+  //     that was issued with the session (the version bump is the mechanism,
+  //     so replaying the old cookie must fail).
+  it("returns 204 on logout and kills the session's refresh token", async () => {
+    const email = `bye-${Date.now()}@test.com`;
+    await request(app).post("/api/auth/register")
+      .send({ email, password: "Password1!", role: "waiter" });
+    const loginRes = await request(app).post("/api/auth/login")
+      .send({ email, password: "Password1!" });
+    const token = loginRes.body.data.accessToken;
+    const cookie = loginRes.headers["set-cookie"];
+
+    // The session works before logout.
+    const before = await request(app).post("/api/auth/refresh").set("Cookie", cookie);
+    expect(before.status).toBe(200);
+
+    const out = await request(app)
+      .post("/api/auth/logout")
+      .set("Authorization", `Bearer ${token}`)
+      .set("Cookie", cookie);
+    expect(out.status).toBe(204);
+
+    // The pre-logout cookie is now stale.
+    const replay = await request(app).post("/api/auth/refresh").set("Cookie", cookie);
+    expect(replay.status).toBe(401);
+  });
+
+  it("returns 401 on logout without a token", async () => {
+    const res = await request(app).post("/api/auth/logout");
+    expect(res.status).toBe(401);
+  });
+
   // 13. Account-level guard: isActive:false revokes access at the auth
   //     boundary, not at the token's natural expiry.
   it("rejects a valid token once the account is deactivated", async () => {

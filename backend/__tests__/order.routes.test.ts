@@ -245,11 +245,99 @@ describe("Order Routes", () => {
     expect(ok.status).toBe(200);
     expect(ok.body.data.mode).toBe("async");
     expect(typeof ok.body.data.durationMs).toBe("number");
+
+    // mode=sync is the deliberately-blocking twin, reachable over HTTP so the
+    // event-loop evidence can be read straight off the response. Both modes
+    // must return the same numbers — only the cost differs.
+    const sync = await request(app)
+      .get("/api/orders/report?mode=sync")
+      .set("Authorization", `Bearer ${manager}`);
+    expect(sync.status).toBe(200);
+    expect(sync.body.data.mode).toBe("sync");
+    expect(typeof sync.body.data.durationMs).toBe("number");
+    expect(sync.body.data.grandTotal).toBe(ok.body.data.grandTotal);
+
+    // An unknown mode falls back to the shipped default (async), not the
+    // blocking loop — a typo can never silently pick the bad path.
+    const bogus = await request(app)
+      .get("/api/orders/report?mode=whatever")
+      .set("Authorization", `Bearer ${manager}`);
+    expect(bogus.status).toBe(200);
+    expect(bogus.body.data.mode).toBe("async");
+  });
+
+  // §3 "Delete /api/orders/:id/items/:itemId — remove a line": the HTTP
+  // surface for the pull, including the shape guards around it.
+  it("removes a line over HTTP (204) and 404s on an unknown item", async () => {
+    const order = await request(app)
+      .post("/api/orders")
+      .set("Authorization", `Bearer ${waiter}`)
+      .send({ tableNumber: 12, items: [{ menuItem: menuItemId, quantity: 1 }] });
+    const { _id, items } = order.body.data;
+    const itemId = items[0]._id;
+
+    const removed = await request(app)
+      .delete(`/api/orders/${_id}/items/${itemId}`)
+      .set("Authorization", `Bearer ${waiter}`);
+    expect(removed.status).toBe(204);
+
+    const after = await request(app)
+      .get(`/api/orders/${_id}`)
+      .set("Authorization", `Bearer ${waiter}`);
+    expect(after.body.data.items).toHaveLength(0);
+
+    // Deleting it a second time is a 404, not a silent success.
+    const again = await request(app)
+      .delete(`/api/orders/${_id}/items/${itemId}`)
+      .set("Authorization", `Bearer ${waiter}`);
+    expect(again.status).toBe(404);
+
+    // Kitchen cannot reach the line-write route at all (403 before ownership).
+    const kitchenRes = await request(app)
+      .delete(`/api/orders/${_id}/items/${itemId}`)
+      .set("Authorization", `Bearer ${kitchen}`);
+    expect(kitchenRes.status).toBe(403);
+  });
+
+  // GET /api/orders?status= — the board filter. An unknown status must not
+  // silently return the WHOLE board.
+  it("filters the board by status and ignores an unknown status value", async () => {
+    const placed = await request(app)
+      .post("/api/orders")
+      .set("Authorization", `Bearer ${waiter}`)
+      .send({ tableNumber: 20, items: [] });
+    const preparing = await request(app)
+      .post("/api/orders")
+      .set("Authorization", `Bearer ${waiter}`)
+      .send({ tableNumber: 21, items: [] });
+    await request(app)
+      .patch(`/api/orders/${preparing.body.data._id}/status`)
+      .set("Authorization", `Bearer ${kitchen}`)
+      .send({ status: "preparing" });
+
+    const filtered = await request(app)
+      .get("/api/orders?status=preparing")
+      .set("Authorization", `Bearer ${kitchen}`);
+    expect(filtered.status).toBe(200);
+    expect(filtered.body.data).toHaveLength(1);
+    expect(filtered.body.data[0]._id).toBe(preparing.body.data._id);
+    expect(filtered.headers["x-total-count"]).toBe("1");
+
+    // An unrecognised status is dropped by the controller, so the response is
+    // the unfiltered board — both orders, not a silent empty list.
+    const bogus = await request(app)
+      .get("/api/orders?status=vaporized")
+      .set("Authorization", `Bearer ${kitchen}`);
+    expect(bogus.status).toBe(200);
+    expect(bogus.body.data.map((o: { _id: string }) => o._id)).toEqual(
+      expect.arrayContaining([placed.body.data._id, preparing.body.data._id]),
+    );
   });
 
   // Hard part §5 "live updates without a refresh": the server sends an ETag and
-  // answers 304 (no body) while nothing has changed. Express's built-in weak
-  // ETag does the freshness test on res.json — this proves the full cycle.
+  // answers 304 (no body) while nothing has changed. The ETag comes from
+  // middleware/conditional.ts, NOT Express's built-in body-hash (app.ts disables
+  // that with `app.set("etag", false)`) — this proves the intended cycle.
   it("conditional polling: 200 + ETag, then 304 unchanged, then 200 with a new ETag after a change", async () => {
     const first = await request(app)
       .get("/api/orders")

@@ -269,6 +269,28 @@ describe("Order Service — hard core", () => {
       const fresh = await OrderModel.findById(order._id);
       expect(fresh?.items).toHaveLength(0);
     });
+
+    // Regression: the schema sets `timestamps: true`, so Mongoose bumps
+    // updatedAt on every updateOne and a no-op $pull still reports
+    // modifiedCount === 1. removeItem must therefore check the loaded document,
+    // or removing the same line twice would answer 204 instead of 404.
+    it("throws NotFoundError when removing a line that is not on the order", async () => {
+      const waiter = await createWaiter();
+      const menuItem = await addMenuItem();
+      const order = await create({ tableNumber: 2, items: [{ menuItem: String(menuItem._id), quantity: 1 }] }, { userId: String(waiter._id), role: "waiter" });
+      const itemId = order.items[0]._id;
+      const performer = { userId: String(waiter._id), role: "waiter" as const };
+
+      await removeItem(order._id, itemId, performer);
+
+      await expect(
+        removeItem(order._id, itemId, performer),
+      ).rejects.toBeInstanceOf(NotFoundError);
+
+      await expect(
+        removeItem(order._id, new mongoose.Types.ObjectId().toString(), performer),
+      ).rejects.toBeInstanceOf(NotFoundError);
+    });
   });
 
   describe("advanceStatus() — the state machine", () => {

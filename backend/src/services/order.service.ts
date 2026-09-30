@@ -367,12 +367,18 @@ export async function removeItem(
     throw new ForbiddenError("Cannot modify items");
   }
 
-  const result = await OrderModel.updateOne(
+  // The line must exist BEFORE the pull. This matters because the order schema
+  // sets `timestamps: true`, and Mongoose bumps `updatedAt` on every
+  // updateOne — so a $pull that matches nothing still reports
+  // modifiedCount === 1. Guarding on modifiedCount would make a repeat delete
+  // of the same line return 204 instead of 404. Test the in-memory document we
+  // already loaded instead.
+  if (!order.items.id(itemId)) throw new NotFoundError("OrderItem");
+
+  await OrderModel.updateOne(
     { _id: order._id },
     { $pull: { items: { _id: itemId } } },
   );
-  if (result.matchedCount === 0) throw new NotFoundError("Order");
-  if (result.modifiedCount === 0) throw new NotFoundError("OrderItem");
 }
 
 // ————————————————————————————————————————————————————————————
