@@ -203,30 +203,62 @@ describe("Auth — the six required tests", () => {
     expect(res.status).toBe(401);
   });
 
-  // 14. §10.2 — POST /logout returns 204 and invalidates the refresh token
-  //     that was issued with the session (the version bump is the mechanism,
-  //     so replaying the old cookie must fail).
+  // 14. §10.2 — POST /logout returns 204 and kills the refresh token of the
+  //     session that logged out (a $inc on refreshTokenVersion is the whole
+  //     mechanism, so a token minted before logout must stop verifying).
+  //
+  //     The subtlety that makes this test meaningful: /refresh ROTATES — it
+  //     bumps refreshTokenVersion on every call — so the cookie worth killing
+  //     is the ROTATED one, and it has to be live at the moment of logout. An
+  //     earlier version of this test refreshed first and then replayed the
+  //     ORIGINAL login cookie, which rotation had already invalidated; the
+  //     trailing 401 then held no matter what logout did, and the test still
+  //     passed with logout() neutered to an empty function.
+  //
+  //     A second, untouched account is the control: if its session refreshes
+  //     fine at the same moment, the target's 401 can only be logout's doing —
+  //     not a broken refresh path, a dead server, or a shared-session artefact.
   it("returns 204 on logout and kills the session's refresh token", async () => {
     const email = `bye-${Date.now()}@test.com`;
-    await request(app).post("/api/auth/register")
-      .send({ email, password: "Password1!", role: "waiter" });
-    const loginRes = await request(app).post("/api/auth/login")
-      .send({ email, password: "Password1!" });
-    const token = loginRes.body.data.accessToken;
-    const cookie = loginRes.headers["set-cookie"];
+    const controlEmail = `ctrl-${Date.now()}@test.com`;
+    for (const e of [email, controlEmail]) {
+      await request(app).post("/api/auth/register")
+        .send({ email: e, password: "Password1!", role: "waiter" });
+    }
+    const login = async (mail: string) => {
+      const res = await request(app).post("/api/auth/login")
+        .send({ email: mail, password: "Password1!" });
+      return { token: res.body.data.accessToken, cookie: res.headers["set-cookie"] };
+    };
 
-    // The session works before logout.
-    const before = await request(app).post("/api/auth/refresh").set("Cookie", cookie);
-    expect(before.status).toBe(200);
+    const target = await login(email);
+    const control = await login(controlEmail);
+
+    // Rotate, and keep the ROTATED cookie: valid right now, and nothing but
+    // logout can invalidate it before we call logout.
+    const rotated = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", target.cookie);
+    expect(rotated.status).toBe(200);
+    const liveCookie = rotated.headers["set-cookie"];
 
     const out = await request(app)
       .post("/api/auth/logout")
-      .set("Authorization", `Bearer ${token}`)
-      .set("Cookie", cookie);
+      .set("Authorization", `Bearer ${target.token}`)
+      .set("Cookie", liveCookie);
     expect(out.status).toBe(204);
 
-    // The pre-logout cookie is now stale.
-    const replay = await request(app).post("/api/auth/refresh").set("Cookie", cookie);
+    // Control first: the refresh path is demonstrably still working right now.
+    const controlOk = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", control.cookie);
+    expect(controlOk.status).toBe(200);
+
+    // The assertion that carries the weight: a cookie that was live one line
+    // ago is now refused.
+    const replay = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", liveCookie);
     expect(replay.status).toBe(401);
   });
 

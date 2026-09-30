@@ -281,6 +281,16 @@ Shipped: **access token in memory + refresh token in an httpOnly,
 - Because the refresh cookie is not readable by JS, the frontend sends it
   implicitly (same-origin XHR); the API returns a fresh access token in the
   body, which the client keeps in memory and attaches as a bearer header.
+- The one constraint this choice imposes, recorded so it is not a surprise in
+  a deployment: `SameSite=strict` sends the cookie only on *same-site*
+  requests, so the browser must reach `/refresh` on the same registrable
+  domain. Different subdomains are fine (`app.example.com` →
+  `api.example.com` is same-site), and so is the Vite dev proxy, which makes
+  everything look like one origin. Hosting the two on genuinely different
+  registrable domains (`vercel.app` vs `render.com`) would make the browser
+  drop the cookie and `/refresh` would 401 every time; the fix there is
+  `SameSite=none` + `Secure`, which is exactly what weakens the CSRF argument
+  above — so it is a deployment decision, not a silent default.
 - Combined with rotation-on-use and `refreshTokenVersion`, a compromised
   access token is short-lived and stealers cannot swap it for a long session;
   a compromised refresh token is both out of XSS reach and single-use.

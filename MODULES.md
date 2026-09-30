@@ -39,6 +39,14 @@ lesson is used, and points at the evidence that proves it.
   (cost 12 is enforced in `user.model.ts:45`). Chosen because it ships its own
   TypeScript types, removing the need for a separate `@types/bcrypt`
   dependency. No security-relevant difference.
+- **Vite in place of Create React App** (`frontend/vite.config.js`): the
+  brief's baseline lists CRA, but CRA is deprecated and unmaintained — its own
+  maintainers recommend a different framework. Vite serves the same React
+  component model, and the one dev-time job CRA did here, proxying `/api` to
+  the backend so the browser sees a single origin, is handled by the
+  `server.proxy` block. That proxy is also why the refresh cookie stays
+  same-site in development (see `DESIGN.md` §2). No application-level
+  difference.
 - **Rate limiting**: `/api/auth/login` limits 5/15min in production
   (`auth.routes.ts`); under `NODE_ENV=test` it is relaxed to 1000 so the
   shared-loopback suite isn't throttled. The 429 behaviour is proven three
