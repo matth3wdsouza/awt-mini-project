@@ -18,7 +18,10 @@ export default function MenuPanel() {
 
   const load = useCallback(() => {
     apiJson("/menu")
-      .then((body) => setItems(body.data ?? []))
+      .then((body) => {
+        setItems(body.data ?? []);
+        setError(null); // a successful reload clears the previous failure
+      })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, []);

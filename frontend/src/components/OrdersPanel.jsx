@@ -21,7 +21,10 @@ export default function OrdersPanel() {
 
   const load = useCallback(() => {
     apiJson("/orders")
-      .then((body) => setOrders(body.data ?? []))
+      .then((body) => {
+        setOrders(body.data ?? []);
+        setError(null); // a successful reload clears the previous failure
+      })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, []);
