@@ -10,16 +10,22 @@
    The split matters: RAW ramps are the fixed palettes (warm neutrals,
    the brand green, the status hues), while SEMANTIC tokens are the
    names components actually consume (--surface, --text, --accent).
-   Dark mode then only has to redefine the ~25 semantic names below and
+   Dark mode then only has to redefine the semantic names below and
    every component follows — no component needs a dark-mode branch,
    and no hardcoded hex is allowed to leak in (a hex in a component
    would be a light-mode-only bug).
+
+   Every foreground/background pair used by the stylesheet is checked
+   against WCAG AA (4.5:1 for body text, 3:1 for large text and UI
+   edges) in BOTH themes. Several values here look "too dark" for a
+   tasteful muted grey until you measure them — the notes on
+   --text-faint and --amber-500 record why they are where they are.
    ───────────────────────────────────────────────────────────── */
 
 :root {
   color-scheme: light;
 
-  /* ── Spacing: 4px base scale ────────────────────────────
+  /* ── Spacing: 4px base scale ──────────────────────────────
      Replaces the ad-hoc 0.25/0.5/0.75/1rem values that were
      sprinkled through the components. */
   --s-1: 0.25rem;
@@ -52,67 +58,69 @@
   --fw-semi: 600;
   --fw-bold: 700;
 
-  /* ── Radius ─────────────────────────────────────────── */
+  /* ── Radius ────────────────────────────────────────────── */
   --r-sm: 6px;
   --r-md: 10px;
   --r-lg: 14px;
   --r-xl: 20px;
   --r-pill: 999px;
 
-  /* ── Motion ───────────────────────────────────────────
+  /* ── Motion ──────────────────────────────────────────────
      Kept short: this is a service tool, not a showcase. */
   --ease: cubic-bezier(0.2, 0, 0.2, 1);
   --dur-fast: 120ms;
   --dur-med: 200ms;
 
-  /* ── Layout ─────────────────────────────────────────── */
+  /* ── Layout ────────────────────────────────────────────── */
   --page-max: 1240px;
   --page-narrow: 460px;
   --tap: 44px; /* min comfortable touch target, kitchen + tablet */
-}
 
-/* ── Raw ramps (fixed; not theme-dependent) ────────────────
-   NOTE: these must live inside a rule. A custom property declared
-   at the top level of a stylesheet is invalid and silently
-   ignored, which would leave every var() below unresolved. */
+  /* ── Raw ramps (fixed; not theme-dependent) ───────────────
+     NOTE: these must live inside a rule. A custom property declared
+     at the top level of a stylesheet is invalid and silently
+     ignored, which would leave every var() below unresolved. */
 
-/* Warm neutrals — a restaurant is a warm room, and the old cold
-   greys (#f5f6f7/#e1e4e8) read as generic admin tooling. */
-:root {
+  /* Warm neutrals — a restaurant is a warm room, and the old cold
+     greys (#f5f6f7/#e1e4e8) read as generic admin tooling. */
   --warm-0: #ffffff;
-  --warm-25: #fcfbfa;
   --warm-50: #f7f5f2;
-  --warm-100: #f0ede8;
-  --warm-200: #e4dfd7;
-  --warm-300: #d2ccc1;
+  --warm-100: #f3f0eb;
+  --warm-200: #ded8cd;
+  --warm-300: #cbc4b7;
   --warm-400: #a7a096;
-  --warm-500: #79736a;
+  --warm-500: #6f6960;
   --warm-600: #55504a;
   --warm-700: #3b3833;
   --warm-800: #282622;
   --warm-900: #1a1917;
 
-  /* Brand green — the existing #2f6f4f is the anchor, now with a
-     full scale around it so hover/active/soft states can be derived
-     instead of hardcoded. */
+  /* Brand green — the original accent #2f6f4f is the anchor, now
+     with a full scale around it so hover/active/soft states are
+     derived instead of hardcoded. */
   --green-50: #eaf4ee;
   --green-100: #d2e8da;
   --green-200: #a5d1b6;
   --green-300: #74b38c;
   --green-400: #4a9270;
-  --green-500: #2f6f4f; /* the original accent, unchanged */
+  --green-500: #2f6f4f;
   --green-600: #265a40;
   --green-700: #1e4532;
   --green-800: #163024;
 
   /* Status hues for the order pipeline. Deliberately a PROGRESSION
      (cool → warm → resolved → retired) so the four kitchen columns
-     read left-to-right as stages rather than four unrelated colours. */
+     read left-to-right as stages rather than four unrelated colours.
+
+     Each hue has a -soft (chip background) and a -text (chip label)
+     companion. The -500 is for large fills and 3px column caps, the
+     -700 for text on its own -soft. Using -500 as chip *text* is
+     what failed WCAG on amber (4.00:1), hence the separate token. */
   --blue-100: #e3edf7;
   --blue-500: #2f6296;
   --blue-700: #1f4568;
   --amber-100: #fdf2dd;
-  --amber-500: #a86a00;
+  --amber-500: #9d6400; /* was #a86a00: white chip text was 4.44:1 */
   --amber-700: #7a4e00;
   --violet-100: #eeebf6;
   --violet-500: #5f4f8a;
@@ -122,80 +130,88 @@
   --red-700: #8f1d2b;
   --green-ok-100: #e6f4ec;
   --green-ok-700: #17632e;
-}
 
-/* ── Semantic tokens: LIGHT ──────────────────────────────── */
-:root {
+  /* ── Semantic tokens: LIGHT ──────────────────────────────── */
   --bg: var(--warm-50);
---surface: var(--warm-0);
---surface-2: var(--warm-100);
---surface-sunken: var(--warm-100);
---surface-hover: var(--warm-50);
---border: var(--warm-200);
---border-strong: var(--warm-300);
+  --surface: var(--warm-0);
+  --surface-2: var(--warm-100);
+  --surface-sunken: var(--warm-100);
+  --surface-hover: var(--warm-50);
+  --border: var(--warm-200);
+  --border-strong: var(--warm-300);
 
---text: var(--warm-800);
---text-muted: var(--warm-500);
---text-faint: var(--warm-400);
---text-on-accent: #ffffff;
+  --text: var(--warm-800);
+  /* --text-muted and --text-faint are only a step apart, which looks
+     like a mistake until you measure it: both are used as real copy on
+     --surface-2 (the .hint note, the empty-state text inside a kitchen
+     column), and anything lighter than these fails AA against it. The
+     third level of hierarchy comes from size and weight instead. */
+  --text-muted: #6f6960; /* 4.78:1 on --surface-2 */
+  --text-faint: #736d64; /* 4.51:1 on --surface-2 — the AA floor */
+  --text-on-accent: #ffffff;
 
---accent: var(--green-500);
---accent-hover: var(--green-600);
---accent-active: var(--green-700);
---accent-soft: var(--green-50);
---accent-border: var(--green-200);
---accent-text: var(--green-700); /* accent-coloured TEXT on light bg */
+  --accent: var(--green-500);
+  --accent-hover: var(--green-600);
+  --accent-active: var(--green-700);
+  --accent-soft: var(--green-50);
+  --accent-border: var(--green-200);
+  --accent-text: var(--green-700); /* accent-coloured TEXT on light bg */
 
---danger: var(--red-500);
---danger-text: var(--red-700);
---danger-soft: var(--red-100);
---warn: var(--amber-500);
---warn-text: var(--amber-700);
---warn-soft: var(--amber-100);
---ok: var(--green-ok-700);
---ok-soft: var(--green-ok-100);
---info: var(--blue-500);
---info-text: var(--blue-700);
---info-soft: var(--blue-100);
+  --danger: var(--red-500);
+  --danger-text: var(--red-700);
+  --danger-soft: var(--red-100);
+  --warn: var(--amber-500);
+  --warn-text: var(--amber-700);
+  --warn-soft: var(--amber-100);
+  --ok: var(--green-ok-700);
+  --ok-soft: var(--green-ok-100);
+  --info: var(--blue-500);
+  --info-text: var(--blue-700);
+  --info-soft: var(--blue-100);
 
-/* Kitchen wait-time scale — a separate axis from order status.
-   Fresh → warning → overdue. */
---wait-fresh-bg: var(--green-ok-100);
---wait-fresh-edge: var(--green-500);
---wait-fresh-text: var(--green-ok-700);
---wait-warn-bg: var(--amber-100);
---wait-warn-edge: var(--amber-500);
---wait-warn-text: var(--amber-700);
---wait-late-bg: var(--red-100);
---wait-late-edge: var(--red-500);
---wait-late-text: var(--red-700);
+  /* Kitchen wait-time scale — a separate axis from order status.
+     Fresh → warning → overdue. */
+  --wait-fresh-bg: var(--green-ok-100);
+  --wait-fresh-edge: var(--green-500);
+  --wait-fresh-text: var(--green-ok-700);
+  --wait-warn-bg: var(--amber-100);
+  --wait-warn-edge: var(--amber-500);
+  --wait-warn-text: var(--amber-700);
+  --wait-late-bg: var(--red-100);
+  --wait-late-edge: var(--red-500);
+  --wait-late-text: var(--red-700);
 
-/* Order-status scale for the four board columns. */
---st-placed: var(--blue-500);
---st-placed-soft: var(--blue-100);
---st-preparing: var(--amber-500);
---st-preparing-soft: var(--amber-100);
---st-served: var(--green-500);
---st-served-soft: var(--green-100);
---st-paid: var(--violet-500);
---st-paid-soft: var(--violet-100);
+  /* Order-status scale for the four board columns. -text is the chip
+     label colour; all four clear 4.5:1 on their own -soft. */
+  --st-placed: var(--blue-500);
+  --st-placed-soft: var(--blue-100);
+  --st-placed-text: var(--blue-700);
+  --st-preparing: var(--amber-500);
+  --st-preparing-soft: var(--amber-100);
+  --st-preparing-text: var(--amber-700);
+  --st-served: var(--green-500);
+  --st-served-soft: var(--green-100);
+  --st-served-text: var(--green-ok-700);
+  --st-paid: var(--violet-500);
+  --st-paid-soft: var(--violet-100);
+  --st-paid-text: var(--violet-700);
 
-/* Elevation — layered rather than one flat shadow, so stacked
-   surfaces read as depth instead of a grey outline. */
---e-1: 0 1px 2px rgba(24, 22, 18, 0.05), 0 1px 3px rgba(24, 22, 18, 0.07);
---e-2: 0 2px 4px rgba(24, 22, 18, 0.05), 0 6px 12px rgba(24, 22, 18, 0.08);
---e-3: 0 8px 20px rgba(24, 22, 18, 0.1), 0 2px 6px rgba(24, 22, 18, 0.06);
---ring: 0 0 0 3px rgba(47, 111, 79, 0.28);
+  /* Elevation — layered rather than one flat shadow, so stacked
+     surfaces read as depth instead of a grey outline. */
+  --e-1: 0 1px 2px rgba(24, 22, 18, 0.05), 0 1px 3px rgba(24, 22, 18, 0.07);
+  --e-2: 0 2px 4px rgba(24, 22, 18, 0.05), 0 6px 12px rgba(24, 22, 18, 0.08);
+  --e-3: 0 8px 20px rgba(24, 22, 18, 0.1), 0 2px 6px rgba(24, 22, 18, 0.06);
+  --ring: 0 0 0 3px rgba(47, 111, 79, 0.28);
 
-/* Focus ring — the old stylesheet had no :focus style at all,
-   so keyboard focus was effectively invisible. */
---ring-danger: 0 0 0 3px rgba(192, 42, 60, 0.25);
---ring-warn: 0 0 0 3px rgba(168, 106, 0, 0.25);
---ring-info: 0 0 0 3px rgba(47, 98, 150, 0.25);
+  /* Focus ring — the old stylesheet had no :focus style at all,
+     so keyboard focus was effectively invisible. */
+  --ring-danger: 0 0 0 3px rgba(192, 42, 60, 0.25);
+  --ring-warn: 0 0 0 3px rgba(157, 100, 0, 0.25);
+  --ring-info: 0 0 0 3px rgba(47, 98, 150, 0.25);
 }
 
-/* Dark theme: only the semantic names are redefined, so no
-   component needs to know this block exists. */
+/* Dark theme: only the semantic names are redefined, so no component
+   needs to know this block exists. */
 [data-theme="dark"] {
   color-scheme: dark;
 
@@ -208,8 +224,8 @@
   --border-strong: #4a473c;
 
   --text: #f0ece1;
-  --text-muted: #a8a294;
-  --text-faint: #837d70;
+  --text-muted: #a8a294; /* 6.50:1 on --surface */
+  --text-faint: #999386; /* 4.83:1 on --surface-2 — was 3.61:1 */
   --text-on-accent: #0e1c16;
 
   /* Lighter, less saturated accents: the light-mode greens would
@@ -245,12 +261,16 @@
 
   --st-placed: #79aede;
   --st-placed-soft: #16222e;
+  --st-placed-text: #a3c6e8;
   --st-preparing: #d9a441;
   --st-preparing-soft: #2c2314;
+  --st-preparing-text: #e8c07a;
   --st-served: #6cc98a;
   --st-served-soft: #1a2a1f;
+  --st-served-text: #8fd3a6;
   --st-paid: #a394cf;
   --st-paid-soft: #221f2c;
+  --st-paid-text: #c0b5e4;
 
   /* Dark surfaces need a tighter, darker shadow — a light-mode
      shadow on a dark background is nearly invisible, and a

@@ -3,6 +3,7 @@ import { apiJson } from "../api/client";
 import MenuGrid from "./MenuGrid";
 import DraftOrder from "./DraftOrder";
 import PageHeader from "./PageHeader";
+import { Skeleton, SkeletonCard, SkeletonGroup } from "./Skeleton";
 
 // Waiter view: menu grid, click to add to a draft order, quantity
 // controls, submit. The draft state owns the lines + table number;
@@ -109,15 +110,54 @@ export default function WaiterView() {
     }
   };
 
-  if (loading) return <div className="loading">Loading menu…</div>;
+  // One return, one masthead. The three states differ only in their body, so
+  // the header is written once and composed below. Duplicating it per branch
+  // meant the eyebrow/title/subtitle could drift apart, and a heading that
+  // changes as the page loads is exactly the jank a skeleton is meant to
+  // remove. It also gives the error state its masthead back — a failure that
+  // replaced the whole screen threw away the context for which screen failed.
+  let body;
 
-  // §11.3: a view that fetches needs a visible error state. This one used
-  // to render errors as className="loading", which reads as "still working"
-  // rather than "failed" — and with nothing to retry with, it used to sit
-  // there permanently. The visibility listener already re-runs this load when
-  // the tab comes back, so retrying is just a matter of coming back to it.
-  if (error) {
-    return (
+  if (loading) {
+    // Skeleton rather than a spinner: the menu is the biggest region on this
+    // screen, and a centred spinner in all that empty space is what made the
+    // first paint feel unfinished. The two-column shape is already known, so
+    // nothing reflows when the dishes land.
+    body = (
+      <SkeletonGroup label="Loading menu…">
+        <div className="waiter-grid">
+          <div className="menu-sections">
+            {[0, 1].map((g) => (
+              <div className="menu-section" key={g}>
+                <div className="menu-section-title">
+                  <Skeleton className="sk-line w40" h={16} />
+                </div>
+                <div className="grid">
+                  <SkeletonCard />
+                  <SkeletonCard />
+                  <SkeletonCard />
+                  <SkeletonCard />
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="draft">
+            <div className="sk-stack">
+              <Skeleton className="sk-line w60" h={18} />
+              <Skeleton className="sk-line w80" />
+              <Skeleton className="sk-line w40" />
+            </div>
+          </div>
+        </div>
+      </SkeletonGroup>
+    );
+  } else if (error) {
+    // §11.3: a view that fetches needs a visible error state. This one used
+    // to render errors as className="loading", which reads as "still working"
+    // rather than "failed" — and with nothing to retry with, it used to sit
+    // there permanently. The visibility listener already re-runs this load when
+    // the tab comes back, so retrying is just a matter of coming back to it.
+    body = (
       <div className="state-error">
         <span className="state-error-title">Could not load the menu</span>
         <span className="state-error-detail">{error}</span>
@@ -125,6 +165,41 @@ export default function WaiterView() {
           This screen reloads automatically when the tab regains focus.
         </span>
       </div>
+    );
+  } else {
+    body = (
+      <>
+        {success && (
+          <div className="success" role="status">
+            {success}
+          </div>
+        )}
+
+        <div className="waiter-grid">
+          <div>
+            <div className="section-title">
+              <h3>Menu</h3>
+              <span className="muted">
+                {menu.length} {menu.length === 1 ? "dish" : "dishes"}
+              </span>
+            </div>
+            <MenuGrid items={menu} lines={lines} onAdd={addToDraft} />
+          </div>
+
+          <DraftOrder
+            lines={lines}
+            tableNumber={tableNumber}
+            setTableNumber={setTableNumber}
+            setQty={setQty}
+            removeLine={removeLine}
+            setNote={setNote}
+            total={total}
+            submitting={submitting}
+            error={submitError}
+            onSubmit={submit}
+          />
+        </div>
+      </>
     );
   }
 
@@ -135,37 +210,7 @@ export default function WaiterView() {
         title="Place an order"
         subtitle="Tap a dish to add it to the draft, set the quantity or a note, then send it to the kitchen with the table number."
       />
-
-      {success && (
-        <div className="success" role="status">
-          {success}
-        </div>
-      )}
-
-      <div className="waiter-grid">
-        <div>
-          <div className="section-title">
-            <h3>Menu</h3>
-            <span className="muted">
-              {menu.length} {menu.length === 1 ? "dish" : "dishes"}
-            </span>
-          </div>
-          <MenuGrid items={menu} lines={lines} onAdd={addToDraft} />
-        </div>
-
-        <DraftOrder
-          lines={lines}
-          tableNumber={tableNumber}
-          setTableNumber={setTableNumber}
-          setQty={setQty}
-          removeLine={removeLine}
-          setNote={setNote}
-          total={total}
-          submitting={submitting}
-          error={submitError}
-          onSubmit={submit}
-        />
-      </div>
+      {body}
     </section>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { apiJson, apiJsonConditional } from "../api/client";
 import OrderCard from "./OrderCard";
 import PageHeader from "./PageHeader";
+import { SkeletonGroup, SkeletonOrderCard } from "./Skeleton";
 
 // The pipeline, left to right. `empty` gives each column a useful
 // message instead of the single word "None" — a cook glancing at the
@@ -90,7 +91,36 @@ export default function KitchenView() {
 
   // Loading replaces the board only for the FIRST fetch. Every later failure is
   // non-fatal: the board stays and the banner explains the gap.
-  if (loading) return <div className="loading">Loading kitchen board…</div>;
+  //
+  // The placeholder is four columns of card-shaped skeletons rather than one
+  // centred spinner: the board is the densest screen in the app, and a lone
+  // spinner in a wide empty area is what makes a page feel unfinished. The
+  // column count and labels are already known, so the layout does not jump
+  // when the data lands.
+  if (loading) {
+    return (
+      <section>
+        <PageHeader
+          eyebrow="Kitchen"
+          title="Kitchen Display"
+          subtitle="Orders advance left to right. The board re-polls every 3 seconds and only redraws when something has actually changed."
+        />
+        <SkeletonGroup label="Loading kitchen board…">
+          <div className="kboard">
+            {COLUMNS.map(({ key, label }) => (
+              <div className="kcolumn" key={key} data-status={key}>
+                <div className="kcolumn-header">
+                  <span>{label}</span>
+                </div>
+                <SkeletonOrderCard />
+                <SkeletonOrderCard />
+              </div>
+            ))}
+          </div>
+        </SkeletonGroup>
+      </section>
+    );
+  }
 
   return (
     <section>
@@ -132,10 +162,31 @@ export default function KitchenView() {
         </div>
       )}
 
+      {/* Screen-reader announcement of the board. Deliberately NOT the board
+          itself and NOT the live indicator above: aria-live on the board would
+          re-announce every card on every poll, and the indicator's clock text
+          changes every 3s, which would talk over the kitchen continuously.
+          This region's text only changes when the counts do, so a screen
+          reader hears "3 orders, 1 preparing" when work actually arrives and
+          nothing at all on a 304. */}
+      <p className="sr-only" aria-live="polite">
+        {orders.length} {orders.length === 1 ? "order" : "orders"} on the board.
+        {COLUMNS.map(({ key, label }) => {
+          const n = orders.filter((o) => o.status === key).length;
+          return n > 0 ? ` ${n} ${label.toLowerCase()}.` : "";
+        }).join("")}
+      </p>
+
       <div className="kboard">
         {COLUMNS.map(({ key, label, empty }) => {
+          // Oldest first inside each column. A cook works a column top to
+          // bottom, so the order that has been waiting longest has to be the
+          // one at the top — otherwise a long queue gets worked back-to-front
+          // and the oldest ticket ages while it waits its turn. Display order
+          // only; the array from the API is untouched.
           const column = orders
             .filter((o) => o.status === key)
+            .sort((a, b) => new Date(a.placedAt) - new Date(b.placedAt))
             .map((o) => (
               <OrderCard
                 key={o._id}

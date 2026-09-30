@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiJson } from "../api/client";
+import { SkeletonGroup, SkeletonRow } from "./Skeleton";
 
 // Managers close bills: served orders get a "Mark as paid" button. This
 // is the only UI that performs the served → paid transition (the kitchen
@@ -59,7 +60,20 @@ export default function OrdersPanel() {
   // as className="loading", which now that .loading carries a spinner would
   // animate next to a failure. It also offered no way back, so the state
   // offered its own retry button.
-  if (loading) return <div className="loading">Loading orders…</div>;
+  if (loading) {
+    return (
+      <div className="mpanel">
+        <h3>Orders</h3>
+        <SkeletonGroup label="Loading orders…">
+          <div className="sk-group">
+            <SkeletonRow />
+            <SkeletonRow />
+            <SkeletonRow />
+          </div>
+        </SkeletonGroup>
+      </div>
+    );
+  }
 
   if (error) {
     return (

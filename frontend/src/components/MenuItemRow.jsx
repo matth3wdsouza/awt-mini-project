@@ -3,7 +3,15 @@ import { useState } from "react";
 // One menu row, with inline edit of name/category/price. Availability is
 // toggled separately from the row. All writes go through the parent's
 // handlers; the panel owns only this row's edit state.
-export default function MenuItemRow({ item, onDelete, onToggleAvailable, onSave }) {
+export default function MenuItemRow({
+  item,
+  onDelete,
+  onConfirm,
+  onCancel,
+  confirming,
+  onToggleAvailable,
+  onSave,
+}) {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState({
@@ -87,9 +95,30 @@ export default function MenuItemRow({ item, onDelete, onToggleAvailable, onSave 
       <button className="btn qty" onClick={start}>
         Edit
       </button>
-      <button className="btn remove" onClick={onDelete}>
-        Delete
-      </button>
+
+      {/* Deleting a dish is irreversible and the button sits right next to
+          Edit and the availability toggle, so a stray tap used to destroy a
+          menu item with no way back. Two-step inline confirm instead of
+          window.confirm(): it keeps the row in place, does not open a modal
+          that hides the rest of the panel, and the parent reverts it on a
+          timer so the row can never be left stuck in a "sure?" state. */}
+      {confirming ? (
+        <>
+          <span className="confirm-text" role="alert">
+            Delete “{item.name}”?
+          </span>
+          <button className="btn btn-danger" onClick={onDelete} autoFocus>
+            Yes, delete
+          </button>
+          <button className="btn btn-ghost" onClick={onCancel}>
+            Keep
+          </button>
+        </>
+      ) : (
+        <button className="btn remove" onClick={onConfirm}>
+          Delete
+        </button>
+      )}
     </div>
   );
 }

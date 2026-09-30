@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import ProtectedRoute from "./auth/ProtectedRoute";
+import { BOARD_ROLES } from "./auth/roles";
 import { useAuth } from "./auth/AuthContext";
 import Navbar from "./components/Navbar";
 import WaiterView from "./components/WaiterView";
@@ -35,7 +36,7 @@ export default function App() {
           <Route
             path="/kitchen"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute role={BOARD_ROLES}>
                 <KitchenView />
               </ProtectedRoute>
             }

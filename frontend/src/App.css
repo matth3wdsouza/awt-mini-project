@@ -288,6 +288,9 @@ select:disabled {
 /* BRIEF §11.3: "Loading and error states in every view that
    fetches. A spinner that never resolves is a bug." These are the
    shared primitives for that, used by every fetching view. */
+/* Two shapes: the plain text+spinner for small regions, and a full-width
+   block for skeleton arrangements, which must not be squeezed by the
+   centred flex above. */
 .loading {
   display: flex;
   align-items: center;
@@ -296,6 +299,22 @@ select:disabled {
   padding: var(--s-7) var(--s-4);
   color: var(--text-muted);
   font-size: var(--t-sm);
+}
+
+.loading:has(.loading-body) {
+  display: block;
+  padding: 0;
+}
+
+/* The skeleton arrangement IS the loading indicator — a spinner sitting on
+   top of it would say "still working" twice and add motion for no reason. */
+.loading:has(.loading-body)::before {
+  display: none;
+}
+
+.loading-body {
+  display: block;
+  width: 100%;
 }
 
 /* A real spinner, so "loading" is visibly different from "empty".
@@ -587,7 +606,110 @@ select:disabled {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--s-4);
+}
+
+/* Menu grouped by course. The section heading carries the category count so
+   a waiter can tell "Starters, 4" from a section that failed to load. */
+.menu-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.menu-sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+}
+
+.menu-section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--t-md);
+  font-weight: var(--fw-semi);
+  letter-spacing: -0.01em;
+  margin-bottom: var(--s-3);
+  padding-bottom: var(--s-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.menu-section-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 var(--s-2);
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: var(--t-xs);
+  font-weight: var(--fw-semi);
+}
+
+/* ── Skeletons ───────────────────────────────────────────── */
+/* A spinner over a large empty area reads as "broken" and gives no sense of
+   what is coming. Skeletons show the shape of the content while it loads.
+   They are still just a loading state and they still resolve — §11.3 is
+   about the state existing and ending, not about which one it is. */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-2);
+  border-radius: var(--r-sm);
+}
+
+/* The sweep. Kept subtle — a bright bar travelling across every block at
+   once is more distracting than a static placeholder. */
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--surface) 70%, transparent),
+    transparent
+  );
+  animation: kds-shimmer 1.4s var(--ease) infinite;
+}
+
+@keyframes kds-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.sk-card {
+  height: 132px;
+  border-radius: var(--r-lg);
+}
+
+.sk-line {
+  height: 10px;
+}
+
+.sk-line.w40 {
+  width: 40%;
+}
+.sk-line.w60 {
+  width: 60%;
+}
+.sk-line.w80 {
+  width: 80%;
+}
+
+.sk-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.sk-group {
+  display: flex;
+  flex-direction: column;
   gap: var(--s-4);
 }
 
@@ -606,13 +728,6 @@ select:disabled {
 
 .section-title h3 {
   font-size: var(--t-lg);
-}
-
-.divider {
-  height: 1px;
-  background: var(--border);
-  border: 0;
-  margin: var(--s-5) 0;
 }
 
 .sr-only {
@@ -720,11 +835,6 @@ select:disabled {
   border-radius: var(--r-sm);
 }
 
-.form-sub {
-  font-size: var(--t-sm);
-  color: var(--text-muted);
-}
-
 .form-alt {
   font-size: var(--t-sm);
   color: var(--text-muted);
@@ -768,15 +878,6 @@ select:disabled {
 }
 
 /* ── Kitchen board ────────────────────────────────────────── */
-.kboard-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-3);
-  flex-wrap: wrap;
-  margin-bottom: var(--s-4);
-}
-
 /* Live-poll indicator. The board is driven by conditional GETs with an
    If-None-Match / 304 cycle (§5, requirement 1), so showing when the
    board last actually changed makes that mechanism visible instead of
@@ -861,7 +962,12 @@ select:disabled {
   height: 22px;
   padding: 0 var(--s-2);
   border-radius: var(--r-pill);
-  background: var(--kcol-accent);
+  /* --kcol-accent is set on .kcolumn[data-status] and inherits down to here.
+     The fallback matches the one on .kcolumn's border-top: without it, a
+     .kcolumn rendered without a data-status (or a count pill used outside a
+     column) would compute an invalid background and paint --surface-coloured
+     text on nothing, i.e. invisible. */
+  background: var(--kcol-accent, var(--accent));
   color: var(--surface);
   font-size: var(--t-xs);
   font-weight: var(--fw-bold);
@@ -1050,18 +1156,14 @@ select:disabled {
   border-color: var(--accent-border);
 }
 
-.menu-card h3 {
+/* The dish name is an <h4> because the category above it is now an <h3>
+   section heading — the card sits one level below its own section, which
+   is what a screen reader navigating by heading expects. */
+.menu-card h4 {
   font-size: var(--t-md);
+  font-weight: var(--fw-semi);
   margin: 0;
   padding-right: var(--s-6);
-}
-
-.menu-card-cat {
-  font-size: var(--t-xs);
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  font-weight: var(--fw-semi);
 }
 
 .price {
@@ -1223,6 +1325,13 @@ select:disabled {
   display: flex;
   flex-direction: column;
   gap: var(--s-5);
+  /* Separates this group from ManagerStats above, whose last block is the
+     "Event loop" panel. .mpanel carries no margin, so without this the two
+     panels touched. --s-5 matches .page-head's margin-bottom, keeping every
+     top-level gap on the manager screen the same. Declared on this side of
+     the boundary rather than as a margin-bottom on ManagerStats' last panel so
+     the rhythm survives ManagerStats gaining another trailing block. */
+  margin-top: var(--s-5);
 }
 
 /* Stat tiles fed by GET /api/orders/report — the endpoint already
@@ -1383,6 +1492,9 @@ select:disabled {
   font-variant-numeric: tabular-nums;
 }
 
+/* Background is the status -soft, label is the matching -text token.
+   Using the -500 as the label colour measured 4.00:1 on amber, which
+   is why the -text companions exist. */
 .status-chip {
   font-size: var(--t-xs);
   font-weight: var(--fw-semi);
@@ -1390,32 +1502,40 @@ select:disabled {
   padding: 2px var(--s-2);
   border-radius: var(--r-pill);
   background: var(--st-placed-soft);
-  color: var(--st-placed);
+  color: var(--st-placed-text);
   text-transform: uppercase;
 }
 
 .status-chip.status-placed {
   background: var(--st-placed-soft);
-  color: var(--st-placed);
+  color: var(--st-placed-text);
 }
 
 .status-chip.status-preparing {
   background: var(--st-preparing-soft);
-  color: var(--st-preparing);
+  color: var(--st-preparing-text);
 }
 
 .status-chip.status-served {
   background: var(--st-served-soft);
-  color: var(--st-served);
+  color: var(--st-served-text);
 }
 
 .status-chip.status-paid {
   background: var(--st-paid-soft);
-  color: var(--st-paid);
+  color: var(--st-paid-text);
 }
 
 .menu-row {
   flex-wrap: wrap;
+}
+
+/* Inline delete confirmation. Sits inline with the row buttons so the
+   destructive action and its escape hatch are the same size and adjacent. */
+.confirm-text {
+  font-size: var(--t-sm);
+  font-weight: var(--fw-semi);
+  color: var(--danger-text);
 }
 
 .menu-edit {
@@ -1565,6 +1685,14 @@ select:disabled {
     animation: none;
     border-top-color: var(--accent);
     border-right-color: var(--accent);
+  }
+
+  /* Skeletons become static grey blocks. They still convey the layout, and
+     the sweep is exactly the kind of looping motion this setting exists to
+     suppress — it never stops on its own. */
+  .skeleton::after {
+    animation: none;
+    display: none;
   }
 
   .card:hover,

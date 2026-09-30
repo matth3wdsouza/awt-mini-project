@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiJson } from "../api/client";
 import MenuItemRow from "./MenuItemRow";
+import { SkeletonGroup, SkeletonRow } from "./Skeleton";
 
 // Menu management: managers edit the shared menu. Uses the manager-only
 // menu CRUD endpoints — the add form is a controlled form mirroring the
@@ -86,8 +87,22 @@ export default function MenuPanel() {
     }
   };
 
+  // Two-step delete. `confirmingId` names the single row currently asking
+  // for confirmation, so only one row is ever in the "sure?" state. The
+  // timeout is the important part: without it a row could be left waiting
+  // on a confirmation nobody is looking at, with Delete replaced by
+  // "Yes, delete" — the destructive action silently becomes the default.
+  const [confirmingId, setConfirmingId] = useState(null);
+
+  useEffect(() => {
+    if (!confirmingId) return undefined;
+    const id = setTimeout(() => setConfirmingId(null), 5000);
+    return () => clearTimeout(id); // clear on unmount (§5)
+  }, [confirmingId]);
+
   const deleteItem = async (item) => {
     setActionError(null);
+    setConfirmingId(null);
     try {
       await apiJson(`/menu/${item._id}`, { method: "DELETE" });
       setItems((prev) => prev.filter((i) => i._id !== item._id));
@@ -147,7 +162,14 @@ export default function MenuPanel() {
       )}
 
       {loading ? (
-        <div className="loading">Loading menu…</div>
+        <SkeletonGroup label="Loading menu…">
+          <div className="sk-group">
+            <SkeletonRow />
+            <SkeletonRow />
+            <SkeletonRow />
+            <SkeletonRow />
+          </div>
+        </SkeletonGroup>
       ) : error ? (
         // §11.3 — and not styled as .loading, which would put a spinner
         // beside a failure and imply the work is still going.
@@ -166,6 +188,9 @@ export default function MenuPanel() {
             key={i._id}
             item={i}
             onDelete={() => deleteItem(i)}
+            onConfirm={() => setConfirmingId(i._id)}
+            onCancel={() => setConfirmingId(null)}
+            confirming={confirmingId === i._id}
             onToggleAvailable={() => toggleAvailable(i)}
             onSave={(updates) => saveItem(i, updates)}
           />
