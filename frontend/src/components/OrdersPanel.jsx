@@ -134,7 +134,7 @@ export default function OrdersPanel() {
                 {o.items?.length ?? 0} {o.items?.length === 1 ? "item" : "items"}
               </span>
             </div>
-            <div className="mrow-total">€{o.total.toFixed(2)}</div>
+            <div className="mrow-total">₹{o.total.toFixed(2)}</div>
             <span className={`status-chip status-${o.status}`}>{o.status}</span>
             {o.status === "served" ? (
               <button

@@ -88,7 +88,7 @@ export default function MenuItemRow({
         <span className="muted">{item.category}</span>
         <span className="muted">{item.available ? "available" : "sold out"}</span>
       </div>
-      <div className="mrow-total">€{item.price.toFixed(2)}</div>
+      <div className="mrow-total">₹{item.price.toFixed(2)}</div>
       <button className="btn qty" onClick={onToggleAvailable}>
         {item.available ? "Mark sold out" : "Mark available"}
       </button>

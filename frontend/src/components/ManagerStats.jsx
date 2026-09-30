@@ -65,7 +65,7 @@ export default function ManagerStats() {
   const slowest = Math.max(syncMs, asyncMs, 1);
   const pct = (ms) => `${Math.max(2, Math.round((ms / slowest) * 100))}%`;
 
-  const euro = (n) => `€${n.toFixed(2)}`;
+  const rupee = (n) => `₹${n.toFixed(2)}`;
 
   return (
     <>
@@ -77,12 +77,12 @@ export default function ManagerStats() {
         </div>
         <div className="stat">
           <span className="stat-label">Gross revenue</span>
-          <span className="stat-value">{euro(grandTotal)}</span>
+          <span className="stat-value">{rupee(grandTotal)}</span>
           <span className="stat-sub">sum of snapshotted prices</span>
         </div>
         <div className="stat">
           <span className="stat-label">Average order</span>
-          <span className="stat-value">{euro(avg)}</span>
+          <span className="stat-value">{rupee(avg)}</span>
           <span className="stat-sub">across {count} orders</span>
         </div>
         <div className="stat">

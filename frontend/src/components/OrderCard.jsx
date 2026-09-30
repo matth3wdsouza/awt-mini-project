@@ -42,7 +42,7 @@ export default function OrderCard({ order, onAdvance, pending }) {
         ))}
       </div>
       <div className="kcard-meta">
-        <span>€{order.total.toFixed(2)}</span>
+        <span>₹{order.total.toFixed(2)}</span>
         {order.createdByEmail && <span>by {order.createdByEmail}</span>}
       </div>
       {next && (

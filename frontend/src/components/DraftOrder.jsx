@@ -32,7 +32,7 @@ export default function DraftOrder({
         <div className="draft-row" key={line.menuItem}>
           <div className="draft-line">
             <span className="draft-name">{line.name}</span>
-            <span className="draft-price">€{line.unitPrice.toFixed(2)}</span>
+            <span className="draft-price">₹{line.unitPrice.toFixed(2)}</span>
           </div>
           <div className="draft-controls">
             <button
@@ -90,7 +90,7 @@ export default function DraftOrder({
       )}
 
       <div className="draft-footer">
-        <span className="draft-total">€{total.toFixed(2)}</span>
+        <span className="draft-total">₹{total.toFixed(2)}</span>
         <button
           className="btn"
           type="submit"

@@ -19,12 +19,37 @@ const users = [
 ];
 
 const menuItems = [
-  { name: "Margherita Pizza", category: "Mains", price: 9.5 },
-  { name: "Caesar Salad", category: "Starters", price: 6.0 },
-  { name: "Mushroom Risotto", category: "Mains", price: 11.0 },
-  { name: "Tiramisu", category: "Desserts", price: 4.5 },
-  { name: "Espresso", category: "Drinks", price: 2.5 },
-  { name: "Grilled Salmon", category: "Mains", price: 14.0 },
+  // Starters
+  { name: "Paneer Tikka", category: "Starters", price: 220 },
+  { name: "Chicken Seekh Kebab", category: "Starters", price: 260 },
+  { name: "Vegetable Samosa", category: "Starters", price: 120 },
+  { name: "Tandoori Mushrooms", category: "Starters", price: 180 },
+
+  // Mains
+  { name: "Butter Chicken", category: "Mains", price: 340 },
+  { name: "Chicken Biryani", category: "Mains", price: 280 },
+  { name: "Paneer Butter Masala", category: "Mains", price: 300 },
+  { name: "Dal Makhani", category: "Mains", price: 220 },
+  { name: "Lamb Rogan Josh", category: "Mains", price: 380 },
+  { name: "Fish Curry", category: "Mains", price: 350 },
+
+  // Breads & Sides
+  { name: "Garlic Naan", category: "Breads", price: 60 },
+  { name: "Butter Naan", category: "Breads", price: 50 },
+  { name: "Tandoori Roti", category: "Breads", price: 40 },
+  { name: "Jeera Rice", category: "Breads", price: 80 },
+  { name: "Raita", category: "Breads", price: 50 },
+
+  // Desserts
+  { name: "Gulab Jamun", category: "Desserts", price: 120 },
+  { name: "Rasmalai", category: "Desserts", price: 140 },
+  { name: "Kheer", category: "Desserts", price: 100 },
+
+  // Drinks
+  { name: "Masala Chai", category: "Drinks", price: 50 },
+  { name: "Mango Lassi", category: "Drinks", price: 90 },
+  { name: "Sweet Lassi", category: "Drinks", price: 80 },
+  { name: "Cold Coffee", category: "Drinks", price: 110 },
 ];
 
 const run = async () => {
@@ -39,11 +64,16 @@ const run = async () => {
     await UserModel.create({ email: u.email, passwordHash: u.password, role: u.role });
   }
 
-  // Menu items — upsert by name.
+  // Clear old menu items not in the new list (ids that remain after upsert
+  // are the ones we want; everything else is legacy).
+  const newNames = menuItems.map((m) => m.name);
+  await MenuItemModel.deleteMany({ name: { $nin: newNames } });
+
+  // Menu items — upsert by name, updating price/category if changed.
   for (const m of menuItems) {
     await MenuItemModel.findOneAndUpdate(
       { name: m.name },
-      { $setOnInsert: m },
+      { $set: m },
       { upsert: true },
     );
   }

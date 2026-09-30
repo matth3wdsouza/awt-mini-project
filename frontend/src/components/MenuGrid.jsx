@@ -56,7 +56,7 @@ export default function MenuGrid({ items, lines, onAdd }) {
                   onClick={soldOut ? undefined : () => onAdd(item)}
                 >
                   <h4>{item.name}</h4>
-                  <span className="price">€{item.price.toFixed(2)}</span>
+                  <span className="price">₹{item.price.toFixed(2)}</span>
                   {qty > 0 && <span className="badge">{qty} in draft</span>}
                   <button
                     className="btn"
