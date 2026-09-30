@@ -28,6 +28,23 @@ const orderItemSchema = new Schema(
       type: String,
       default: "",
     },
+    // Audit trail for manager discount overrides (DESIGN.md §2). The entry is
+    // written in the SAME write that changes unitPrice — strategy (a) hydrates
+    // and pushes, strategy (b) $push-es inside the one atomic updateOne.
+    priceOverrides: {
+      type: [
+        new Schema(
+          {
+            at: { type: Date, default: Date.now },
+            by: { type: String, required: true }, // email (or id) of the manager
+            from: { type: Number, required: true },
+            to: { type: Number, required: true },
+          },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
   },
   {
     _id: true, // each embedded item gets its own _id (needed for subdoc targeting)
@@ -48,7 +65,10 @@ const statusHistoryEntry = new Schema(
       default: Date.now,
     },
     by: {
-      type: String, // user email / id who performed the transition
+      // Audit name, snapshotted at write time: the performer's email when the
+      // request came over HTTP (JWT carries it), the performer's id otherwise.
+      // A frozen name — later renames never rewrite history (DESIGN.md §2).
+      type: String,
       required: true,
     },
   },

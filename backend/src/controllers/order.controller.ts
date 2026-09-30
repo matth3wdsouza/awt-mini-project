@@ -9,6 +9,7 @@ import type { OrderStatus } from "../../../shared/types";
 const performerOf = (req: Request) => ({
   userId: req.user!.sub,
   role: req.user!.role,
+  email: req.user!.email, // audit name for statusHistory / priceOverrides
 });
 
 const ORDER_STATUSES: OrderStatus[] = ["placed", "preparing", "served", "paid"];

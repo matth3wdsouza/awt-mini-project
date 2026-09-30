@@ -45,6 +45,40 @@ Two relations to the `MenuItem` collection, by design: the **embedded**
 `nameSnapshot`/`unitPrice` (the frozen copy). One entry in the menu collection
 feeds many orders; one order owns its lines outright (see next sub-section).
 
+### Indexes
+
+Three explicit indexes on `Order` (declared in `order.model.ts`), each serving
+the exact hot query it was added for:
+
+| index | serves |
+|---|---|
+| `{ status: 1, placedAt: 1 }` | the kitchen board — filter by `status`, sort by `placedAt` age (the `conditionalBoard` 304 lookup and `list()`) |
+| `{ createdBy: 1 }` | the ownership middleware — resolve "is this waiter the creator" for the IDOR write guard |
+| `{ tableNumber: 1 }` | the natural table key (the `tableNumber` claim in the schema diagram) |
+
+`User.email` is `unique: true` (`user.model.ts:11`), which behind the scenes
+is also an index — it serves the login/register email lookup and enforces the
+duplicate-email constraint that the 409 race fix relies on (§4).
+
+Tests run against mongodb-memory-server, which builds these automatically via
+Mongoose `autoIndex`, so the declared schema is the single source of truth.
+
+### Live board — conditional GET (ETag/304)
+
+Brief §5's "live updates without a refresh" is implemented deliberately in
+`middleware/conditional.ts` (mounted on `GET /api/orders` only). Express's
+default body-hash etag is disabled in `app.ts` (`app.set("etag", false)`) so
+the middleware is the one piece of code owning freshness:
+
+- ETag is a weak `W/"<ISO updatedAt>"` of the **newest matching order** — a
+  304 is one indexed lookup, never a re-serialization of the whole board.
+- `If-None-Match` equal → `304` with an empty body (the ETag header is still
+  sent so the client can keep polling); otherwise `200` with the new ETag.
+- The frontend polls through `apiJsonConditional` (`frontend/src/api/client.js`).
+
+Proven end to end by the "conditional polling: 200 + ETag, then 304 unchanged,
+then 200 with a new ETag after a change" test in `__tests__/order.routes.test.ts`.
+
 ### Embed vs reference — justification
 
 The brief mandates both referencing and embedding (requirement #3 / CO4). The
@@ -194,6 +228,19 @@ drift, not from an explicit human override, and the override is scoped to
 the one role the brief exempts. Waiters and kitchen can never touch
 `unitPrice` (403; transcript in SECURITY.md §3), and nothing else can move
 a paid total.
+
+Because §5's hard part demands "a paid order's total must not move", the
+override is not silent: **every unitPrice change is recorded on the line
+itself** in `priceOverrides: [{ at, by, from, to }]` (`order.model.ts`), and
+the record is written in the *same* operation as the change — strategy (a)
+hydrates and pushes (`order.service.ts:283-292`), strategy (b) `$push`-es
+inside the single atomic `updateOne` (`order.service.ts:307-324`). A disputed
+bill therefore shows exactly who re-priced a line, from what, to what, and
+when — the audit gap the reviewer flagged is closed. The same audit principle
+applies to `statusHistory[].by`: it stores the performer's **email
+(snapshot at write time)**, not an object id, so a disputed bill names its
+actor (`order.service.ts` `advanceStatus`; the JWT carries the email —
+`auth.service` login/refresh).
 
 ### IDOR decision
 

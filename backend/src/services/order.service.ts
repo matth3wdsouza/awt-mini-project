@@ -36,6 +36,10 @@ export const VALID_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 export interface Performer {
   userId: string;
   role: Role;
+  // Audit name for statusHistory / priceOverrides. The HTTP path always
+  // provides it (the JWT carries the email, see auth.service). Service tests
+  // may omit it, in which case the user id is recorded instead.
+  email?: string;
 }
 
 // A hydrated order document as returned by the model — plus the timestamps
@@ -55,6 +59,7 @@ const toItemResponse = (item: {
   unitPrice: number;
   quantity: number;
   notes?: string;
+  priceOverrides?: Array<{ at: Date; by: string; from: number; to: number }>;
 }) => ({
   _id: String(item._id),
   menuItem: String(item.menuItem),
@@ -62,6 +67,12 @@ const toItemResponse = (item: {
   unitPrice: item.unitPrice,
   quantity: item.quantity,
   notes: item.notes ?? "",
+  priceOverrides: (item.priceOverrides ?? []).map((o) => ({
+    at: o.at.toISOString(),
+    by: o.by,
+    from: o.from,
+    to: o.to,
+  })),
 });
 
 // ————————————————————————————————————————————————————————————
@@ -125,7 +136,7 @@ export async function create(
     tableNumber: data.tableNumber,
     status: "placed",
     items,
-    statusHistory: [{ status: "placed", at: new Date(), by: performer.userId }],
+    statusHistory: [{ status: "placed", at: new Date(), by: performer.email ?? performer.userId }],
   });
 
   await order.save();
@@ -280,7 +291,17 @@ export async function updateItemHydrate(
 
   if (updates.quantity !== undefined) target.quantity = updates.quantity;
   if (updates.notes !== undefined) target.notes = updates.notes;
-  if (updates.unitPrice !== undefined) target.unitPrice = updates.unitPrice;
+  if (updates.unitPrice !== undefined) {
+    // Manager discount override — recorded on the line itself so the audit
+    // trail survives (DESIGN.md §2), same entry shape as the atomic path.
+    target.priceOverrides.push({
+      at: new Date(),
+      by: performer.email ?? performer.userId,
+      from: target.unitPrice,
+      to: updates.unitPrice,
+    });
+    target.unitPrice = updates.unitPrice;
+  }
 
   await order.save();
   return responseOrder(order);
@@ -306,13 +327,25 @@ export async function updateItem(
 
   if (Object.keys(updates).length > 0) {
     const $set: Record<string, unknown> = {};
+    const $push: Record<string, unknown> = {};
     if (updates.quantity !== undefined) $set["items.$.quantity"] = updates.quantity;
     if (updates.notes !== undefined) $set["items.$.notes"] = updates.notes;
-    if (updates.unitPrice !== undefined) $set["items.$.unitPrice"] = updates.unitPrice;
+    if (updates.unitPrice !== undefined) {
+      $set["items.$.unitPrice"] = updates.unitPrice;
+      // Same atomic operation: the `$` in both keys refers to the same
+      // matched line, so the discount AND its audit entry land in one
+      // updateOne (concurrency-safe like the edit itself).
+      $push["items.$.priceOverrides"] = {
+        at: new Date(),
+        by: performer.email ?? performer.userId,
+        from: target.unitPrice,
+        to: updates.unitPrice,
+      };
+    }
 
     const result = await OrderModel.updateOne(
       { _id: order._id, "items._id": itemId },
-      { $set },
+      { $set, ...(Object.keys($push).length > 0 ? { $push } : {}) },
     );
     if (result.matchedCount === 0) throw new NotFoundError("OrderItem");
   }
@@ -373,7 +406,7 @@ export async function advanceStatus(
   order.statusHistory.push({
     status: nextStatus,
     at: new Date(),
-    by: performer.userId,
+    by: performer.email ?? performer.userId,
   });
   await order.save();
 

@@ -3,6 +3,7 @@ import request from "supertest";
 import { app, loginAs } from "./setup";
 import { OrderModel } from "../src/models/order.model";
 import { MenuItemModel } from "../src/models/menuItem.model";
+import * as orderService from "../src/services/order.service";
 
 // Route-level proof of the order HTTP surface: status codes, the field-level
 // whitelist, IDOR, and the state machine end to end (not just via the service).
@@ -280,6 +281,18 @@ describe("Order Routes", () => {
     expect(changed.status).toBe(200);
     expect(changed.headers["etag"]).not.toBe(etag);
     expect(changed.body.data).toHaveLength(1);
+  });
+
+  // errorHandler's final branch: an unexpected service failure is a clean
+  // 500 with the single error shape, not a crash.
+  it("returns 500 with the standard error shape on an unexpected service failure", async () => {
+    const spy = jest.spyOn(orderService, "list").mockRejectedValueOnce(new Error("boom"));
+    const res = await request(app)
+      .get("/api/orders")
+      .set("Authorization", `Bearer ${kitchen}`);
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ success: false, error: "Internal server error" });
+    spy.mockRestore();
   });
 });
 

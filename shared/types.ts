@@ -22,6 +22,8 @@ export interface OrderItemEmbed {
   unitPrice: number;
   quantity: number;
   notes?: string;
+  // Manager discount override audit (DESIGN.md §2): every unitPrice change.
+  priceOverrides?: { at: string; by: string; from: number; to: number }[];
 }
 
 export interface OrderDoc {

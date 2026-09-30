@@ -278,12 +278,52 @@ describe("Order Service — hard core", () => {
       const menuItem = await addMenuItem();
       const order = await create({ tableNumber: 1, items: [{ menuItem: String(menuItem._id), quantity: 1 }] }, { userId: String(waiter._id), role: "waiter" });
 
-      const advanced = await advanceStatus(order._id, "preparing", { userId: String(kitchen._id), role: "kitchen" });
+      // The HTTP path always carries the performer's email (JWT), so the
+      // audit trail records the NAME, not an opaque object id (DESIGN.md §2).
+      const advanced = await advanceStatus(order._id, "preparing", {
+        userId: String(kitchen._id),
+        role: "kitchen",
+        email: String(kitchen.email),
+      });
 
       expect(advanced.status).toBe("preparing");
       expect(advanced.statusHistory).toHaveLength(2);
       expect(advanced.statusHistory[1].status).toBe("preparing");
-      expect(advanced.statusHistory[1].by).toBe(String(kitchen._id));
+      expect(advanced.statusHistory[1].by).toBe(String(kitchen.email));
+    });
+
+    it("records a manager unitPrice override on a paid order (audit trail)", async () => {
+      const waiter = await createWaiter();
+      const manager = await createManager();
+      const menuItem = await addMenuItem(); // price 10 (helper default)
+      const order = await create(
+        { tableNumber: 3, items: [{ menuItem: String(menuItem._id), quantity: 2 }] },
+        { userId: String(waiter._id), role: "waiter" },
+      );
+      const itemId = order.items[0]._id;
+
+      // Walk placed → preparing → served → paid as the manager.
+      for (const s of ["preparing", "served", "paid"] as const) {
+        await advanceStatus(order._id, s, { userId: String(manager._id), role: "manager" });
+      }
+
+      // Discount on a PAID order: allowed by design (§2 override) and now
+      // recorded on the line in the same write.
+      const updated = await updateItem(
+        order._id,
+        itemId,
+        { unitPrice: 8 },
+        { userId: String(manager._id), role: "manager", email: String(manager.email) },
+      );
+
+      expect(updated.items[0].unitPrice).toBe(8);
+      expect(updated.items[0].priceOverrides).toHaveLength(1);
+      expect(updated.items[0].priceOverrides[0]).toMatchObject({
+        from: 10,
+        to: 8,
+        by: String(manager.email),
+      });
+      expect(updated.items[0].priceOverrides[0].at).toBeTruthy();
     });
 
     it("rejects an illegal transition with 409 (ConflictError)", async () => {

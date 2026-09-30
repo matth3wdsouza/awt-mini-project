@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import express from "express";
 import rateLimit from "express-rate-limit";
 import { app, loginAs } from "./setup";
+import { UserModel } from "../src/models/user.model";
 
 describe("Auth — the six required tests", () => {
 
@@ -167,6 +168,57 @@ describe("Auth — the six required tests", () => {
     // schema alone is not a sanitizer. The runtime string guard in the auth
     // service must reject the object payload — 422, not a 401 comparison.
     expect(res.status).toBe(422);
+  });
+
+  // 11. §10.2 failure column: duplicate registration is 409, never 500
+  it("returns 409 for a duplicate email register (and not 500)", async () => {
+    const email = `dup-${Date.now()}@test.com`;
+    const first = await request(app)
+      .post("/api/auth/register")
+      .send({ email, password: "Password1!", role: "waiter" });
+    expect(first.status).toBe(201);
+
+    // Second hit — the pre-check fires (409). The unique-index catch exists
+    // for the concurrent race (E11000 -> 409), exercised by construction.
+    const second = await request(app)
+      .post("/api/auth/register")
+      .send({ email, password: "Password1!", role: "waiter" });
+    expect(second.status).toBe(409);
+    expect(second.body.code).toBe("CONFLICT");
+  });
+
+  // 12. §10.2 failure column: wrong current password -> 401
+  it("returns 401 when the current password is wrong on a password change", async () => {
+    const email = `pw-${Date.now()}@test.com`;
+    await request(app).post("/api/auth/register")
+      .send({ email, password: "Password1!", role: "waiter" });
+    const loginRes = await request(app).post("/api/auth/login")
+      .send({ email, password: "Password1!" });
+    const token = loginRes.body.data.accessToken;
+
+    const res = await request(app)
+      .patch("/api/auth/password")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ currentPassword: "WrongPassword1!", newPassword: "NextPassword1!" });
+    expect(res.status).toBe(401);
+  });
+
+  // 13. Account-level guard: isActive:false revokes access at the auth
+  //     boundary, not at the token's natural expiry.
+  it("rejects a valid token once the account is deactivated", async () => {
+    const email = `off-${Date.now()}@test.com`;
+    await request(app).post("/api/auth/register")
+      .send({ email, password: "Password1!", role: "waiter" });
+    const loginRes = await request(app).post("/api/auth/login")
+      .send({ email, password: "Password1!" });
+    const token = loginRes.body.data.accessToken;
+
+    await UserModel.updateOne({ email }, { isActive: false });
+
+    const res = await request(app)
+      .get("/api/orders")
+      .set("Authorization", `Bearer ${token}`);
+    expect(res.status).toBe(401);
   });
 
 });

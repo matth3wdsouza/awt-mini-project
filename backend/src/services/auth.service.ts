@@ -34,7 +34,17 @@ export async function register(body: RegisterBody): Promise<UserDoc> {
     role: "waiter",
   });
 
-  await user.save();
+  try {
+    await user.save();
+  } catch (err) {
+    // Race (check-then-insert): a concurrent registration with the same email
+    // trips the unique index (MongoServerError code 11000) instead of the
+    // pre-check above. Recognise it as a 409 CONFLICT, never the generic 500.
+    if ((err as { code?: number }).code === 11000) {
+      throw new ConflictError("Email already registered");
+    }
+    throw err;
+  }
   return user.toJSON() as UserDoc;
 }
 
@@ -57,7 +67,7 @@ export async function login(body: LoginBody): Promise<AuthResponse & { refreshTo
   await user.save();
 
   const accessToken = jwt.sign(
-    { sub: user._id, role: user.role },
+    { sub: user._id, role: user.role, email: user.email },
     process.env.JWT_SECRET!,
     { expiresIn: "15m" },
   );
@@ -96,7 +106,7 @@ export async function refresh(
   await user.save();
 
   const accessToken = jwt.sign(
-    { sub: user._id, role: user.role },
+    { sub: user._id, role: user.role, email: user.email },
     process.env.JWT_SECRET!,
     { expiresIn: "15m" },
   );
