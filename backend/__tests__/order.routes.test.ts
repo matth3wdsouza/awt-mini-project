@@ -107,6 +107,56 @@ describe("Order Routes", () => {
     expect(asManager.body.data.items[0].unitPrice).toBe(8);
   });
 
+  // §10.7 mandated transcript: a kitchen token sending {"items": [...]} to a
+  // status-only write gets 403 — NEVER a silently dropped field (that is the
+  // "weaker answer" the brief explicitly rules out).
+  it("rejects extra body fields on status writes (kitchen sends items → 403)", async () => {
+    const order = await request(app)
+      .post("/api/orders")
+      .set("Authorization", `Bearer ${waiter}`)
+      .send({ tableNumber: 9, items: [] });
+    const id = order.body.data._id;
+
+    const res = await request(app)
+      .patch(`/api/orders/${id}/status`)
+      .set("Authorization", `Bearer ${kitchen}`)
+      .send({ status: "preparing", items: [{ menuItem: menuItemId, quantity: 2 }] });
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe("FORBIDDEN");
+
+    // The transition must NOT have been applied — the request was rejected whole.
+    const after = await request(app)
+      .get(`/api/orders/${id}`)
+      .set("Authorization", `Bearer ${kitchen}`);
+    expect(after.body.data.status).toBe("placed");
+  });
+
+  // The price/name snapshot is sacred: a waiter may not smuggle a replacement
+  // nameSnapshot or a different menuItem into an item edit — extra fields 403.
+  it("rejects extra body fields on item edits (snapshot fields → 403)", async () => {
+    const order = await request(app)
+      .post("/api/orders")
+      .set("Authorization", `Bearer ${waiter}`)
+      .send({ tableNumber: 10, items: [{ menuItem: menuItemId, quantity: 1 }] });
+    const { _id, items } = order.body.data;
+    const itemId = items[0]._id;
+
+    const res = await request(app)
+      .patch(`/api/orders/${_id}/items/${itemId}`)
+      .set("Authorization", `Bearer ${waiter}`)
+      .send({ quantity: 5, nameSnapshot: "Not Pasta", menuItem: new Types.ObjectId() });
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe("FORBIDDEN");
+  });
+
+  it("rejects unknown top-level fields on order create (→ 403)", async () => {
+    const res = await request(app)
+      .post("/api/orders")
+      .set("Authorization", `Bearer ${waiter}`)
+      .send({ tableNumber: 11, items: [], discount: 0.5 });
+    expect(res.status).toBe(403);
+  });
+
   it("rejects an illegal status transition with 409 and a malformed status with 422", async () => {
     const order = await request(app)
       .post("/api/orders")

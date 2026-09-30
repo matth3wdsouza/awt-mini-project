@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from "express";
+import { ForbiddenError } from "../../../shared/types";
 
 // Hand-rolled request-body validators (brief §9 layout: middleware/validate.ts).
 // Structural shape only — malformed bodies get 422 before they touch the
@@ -91,6 +92,23 @@ export const requireStatus =
     }
     return undefined;
   };
+
+// Strict body-shape guard (brief §10.7: "silently dropping the field is a
+// weaker answer"). Any key outside the route's whitelist is a HARD 403 via
+// the shared error handler — a kitchen token sending {"items": [...]} to a
+// status-only write gets a rejection, never a silently ignored field.
+export function forbidExtraKeys(...allowed: string[]) {
+  return (req: Request, _res: Response, next: NextFunction) => {
+    const extra = Object.keys((req.body as Record<string, unknown>) ?? {}).filter(
+      (k) => !allowed.includes(k),
+    );
+    if (extra.length > 0) {
+      next(new ForbiddenError(`Field(s) not permitted: ${extra.join(", ")}`));
+      return;
+    }
+    next();
+  };
+}
 
 // ─── order-specific shapes ─────────────────────────────────
 

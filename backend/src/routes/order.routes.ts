@@ -4,6 +4,7 @@ import { authorize } from "../middleware/authorize";
 import { ownership } from "../middleware/ownership";
 import {
   validate,
+  forbidExtraKeys,
   requirePositiveInt,
   requireString,
   optionalString,
@@ -28,11 +29,14 @@ const router = Router();
 router.get("/report", authenticate, authorize("manager"), ctrl.report);
 
 // Create an order — waiter and manager. (Kitchen is route-gated off.)
+// forbidExtraKeys runs AFTER validate so malformed bodies stay 422 while
+// well-formed-but-extra fields get the 403 the brief's transcript demands.
 router.post(
   "/",
   authenticate,
   authorize("waiter", "manager"),
   validate(requirePositiveInt("tableNumber"), validOrderItems),
+  forbidExtraKeys("tableNumber", "items"),
   ctrl.create,
 );
 
@@ -48,6 +52,7 @@ router.post(
   authenticate,
   authorize("waiter", "manager"),
   validate(requireString("menuItem"), requirePositiveInt("quantity"), optionalString("notes")),
+  forbidExtraKeys("menuItem", "quantity", "notes"),
   ownership,
   ctrl.addItem,
 );
@@ -56,6 +61,7 @@ router.patch(
   authenticate,
   authorize("waiter", "manager"),
   validate(optionalPositiveInt("quantity"), optionalString("notes"), optionalNonNegativeNumber("unitPrice")),
+  forbidExtraKeys("quantity", "notes", "unitPrice"),
   ownership,
   ctrl.updateItem,
 );
@@ -63,6 +69,7 @@ router.delete(
   "/:id/items/:itemId",
   authenticate,
   authorize("waiter", "manager"),
+  forbidExtraKeys(),
   ownership,
   ctrl.removeItem,
 );
@@ -73,6 +80,7 @@ router.patch(
   authenticate,
   authorize("kitchen", "manager"),
   validate(requireStatus("status")),
+  forbidExtraKeys("status"),
   ctrl.advanceStatus,
 );
 
